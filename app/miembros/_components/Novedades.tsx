@@ -34,6 +34,7 @@ import { ChevronDown, MessageCircle, EyeOff, Send, X, Settings } from "lucide-re
 import s from "./novedades.module.css"
 import { Avatar } from "./Avatar"
 import { useAuth } from "../_lib/auth-context"
+import { nombreDeZona } from "@/lib/zonas"
 
 // Solo lo abre administración: no tiene por qué entrar en lo que se descarga
 // el resto de la gente.
@@ -107,8 +108,6 @@ function resumenDeFecha(iso: string | null, estado: Estado): string | null {
  */
 function HoraLarga({ iso, zona }: { iso: string; zona: string | null }) {
   const cuando = new Date(iso)
-  const aqui = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : null
-  const mismaZona = !zona || !aqui || zona === aqui
 
   const fmt = (tz?: string) =>
     new Intl.DateTimeFormat("es-ES", {
@@ -117,14 +116,20 @@ function HoraLarga({ iso, zona }: { iso: string; zona: string | null }) {
       ...(tz ? { timeZone: tz } : {}),
     }).format(cuando)
 
-  const donde = zona ? zona.split("/").pop()?.replace(/_/g, " ") : null
+  const aqui = fmt()
+  // ── SE COMPARA LO ESCRITO, NO EL NOMBRE DE LA ZONA ────────────────────
+  // Comparar «America/Mexico_City» con lo que diga el navegador falla para
+  // quien está en Monterrey o en Cancún en invierno: zona distinta, misma
+  // hora, y saldría una segunda línea que repite la primera. Si las dos
+  // frases coinciden, sobra la segunda.
+  const alla = zona ? fmt(zona) : aqui
 
   return (
     <p className={s.horaLarga}>
-      <span className={s.horaPrincipal}>{fmt()}</span>
-      {!mismaZona && (
+      <span className={s.horaPrincipal}>{aqui}</span>
+      {zona && alla !== aqui && (
         <span className={s.horaOtra}>
-          {fmt(zona || undefined)} en {donde}
+          {alla} en {nombreDeZona(zona)}
         </span>
       )}
     </p>

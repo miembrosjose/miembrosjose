@@ -47,6 +47,7 @@ import {
   activarNotificaciones, estadoActual, registrarWorker, reintentarRegistro,
   type EstadoPush,
 } from "../../_lib/push-cliente"
+import { ZONAS_HORARIAS } from "@/lib/zonas"
 
 /** La clave pública con la que el navegador se suscribe. La misma que usa la campana. */
 const CLAVE_VAPID = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || ""
@@ -156,20 +157,10 @@ const ESTADOS: Record<string, { etiqueta: string; cls: string }> = {
   failed: { etiqueta: "Falló", cls: "border-red-800 text-red-400" },
 }
 
-const ZONAS = [
-  { id: "America/Mexico_City", etiqueta: "México (Ciudad de México)" },
-  { id: "America/Bogota", etiqueta: "Colombia · Ecuador (Bogotá)" },
-  { id: "America/Lima", etiqueta: "Perú (Lima)" },
-  { id: "America/Santiago", etiqueta: "Chile (Santiago)" },
-  { id: "America/Argentina/Buenos_Aires", etiqueta: "Argentina (Buenos Aires)" },
-  { id: "America/Caracas", etiqueta: "Venezuela (Caracas)" },
-  { id: "America/Guatemala", etiqueta: "Guatemala · El Salvador" },
-  { id: "America/Santo_Domingo", etiqueta: "República Dominicana" },
-  { id: "America/New_York", etiqueta: "Estados Unidos (Este)" },
-  { id: "America/Los_Angeles", etiqueta: "Estados Unidos (Pacífico)" },
-  { id: "Europe/Madrid", etiqueta: "España (Madrid)" },
-  { id: "UTC", etiqueta: "UTC" },
-]
+// Las zonas salen de lib/zonas.ts, que es también de donde las saca el panel
+// de Novedades. Con dos copias basta con añadir una en un sitio para que el
+// otro desplegable mienta por omisión.
+const ZONAS = ZONAS_HORARIAS
 
 type Audiencia = {
   kind: "todos"

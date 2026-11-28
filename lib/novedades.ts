@@ -6,6 +6,8 @@
 // cada ruta, basta con relajar un límite en una para que la otra acepte lo
 // que la primera rechaza, y eso no se nota hasta que alguien edita.
 
+import { ZONA_POR_DEFECTO, zonaConocida } from "@/lib/zonas"
+
 export const MAX_TITULO = 140
 export const MAX_CUERPO = 4000
 export const MAX_CTA_TEXTO = 40
@@ -49,6 +51,16 @@ export function camposDeNovedad(
   const eventoAt = momento(body.eventoAt)
   if (eventoAt === "invalido") return { error: "La fecha del encuentro no se entiende." }
 
+  // ── UNA FECHA SIN ZONA NO SIGNIFICA NADA ────────────────────────────────
+  // «El domingo a las 10:00» es una hora distinta en cada país. Si llegara
+  // una fecha sin zona —un panel viejo, una petición a mano— se guarda como
+  // México, que es desde donde se emite, en vez de dejarla sin significado.
+  const zonaPedida = texto(body.eventoZona) || null
+  if (zonaPedida && !zonaConocida(zonaPedida)) {
+    return { error: "Esa zona horaria no existe." }
+  }
+  const eventoZona = eventoAt ? zonaPedida || ZONA_POR_DEFECTO : zonaPedida
+
   const caducaAt = momento(body.caducaAt)
   if (caducaAt === "invalido") return { error: "La fecha de retirada no se entiende." }
 
@@ -75,7 +87,7 @@ export function camposDeNovedad(
     titulo,
     cuerpo,
     eventoAt,
-    eventoZona: texto(body.eventoZona) || null,
+    eventoZona,
     ctaTexto: ctaTexto || null,
     ctaUrl: ctaUrl || null,
     caducaAt,

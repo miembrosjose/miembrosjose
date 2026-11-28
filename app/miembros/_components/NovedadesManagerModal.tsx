@@ -21,8 +21,11 @@
 
 import { useEffect, useMemo, useState } from "react"
 import {
-  X, Plus, Trash2, Loader2, Pencil, AlertTriangle, EyeOff, Megaphone, Check,
+  X, Plus, Trash2, Loader2, Pencil, AlertTriangle, EyeOff, Megaphone, Check, Globe,
 } from "lucide-react"
+import {
+  ZONAS_HORARIAS, ZONA_POR_DEFECTO, instanteEnZona, paredEnZona, mismaHoraEn,
+} from "@/lib/zonas"
 
 type Novedad = {
   id: string
@@ -353,6 +356,7 @@ type Datos = {
   titulo: string
   cuerpo: string
   eventoAt: string | null
+  eventoZona: string | null
   ctaTexto: string | null
   ctaUrl: string | null
   caducaAt: string | null
@@ -368,7 +372,14 @@ function Formulario({
 }) {
   const [titulo, setTitulo] = useState(inicial?.titulo ?? "")
   const [cuerpo, setCuerpo] = useState(inicial?.cuerpo ?? "")
-  const [evento, setEvento] = useState(paraCampo(inicial?.eventoAt))
+  // ── LA ZONA SE ELIGE, NO SE HEREDA DEL APARATO ─────────────────────
+  // Antes la hora se interpretaba en la zona del ordenador desde el que se
+  // publicaba. Las convocatorias viejas se guardaron así, sin zona; se leen
+  // como México, que es desde donde se emite y donde se escribieron.
+  const [zona, setZona] = useState(inicial?.eventoZona || ZONA_POR_DEFECTO)
+  const [evento, setEvento] = useState(
+    paraCampoEnZona(inicial?.eventoAt, inicial?.eventoZona || ZONA_POR_DEFECTO),
+  )
   const [ctaTexto, setCtaTexto] = useState(inicial?.ctaTexto ?? "")
   const [ctaUrl, setCtaUrl] = useState(inicial?.ctaUrl ?? "")
   // ── TRES DÍAS POR DEFECTO ──────────────────────────────────────────
@@ -378,6 +389,9 @@ function Formulario({
   const [caduca, setCaduca] = useState(
     inicial ? paraCampo(inicial.caducaAt) : paraCampo(enDias(3)),
   )
+
+  // El instante exacto al que apunta lo escrito. null mientras falte algo.
+  const instante = useMemo(() => instanteDeCampo(evento, zona), [evento, zona])
 
   const diasPuestos = useMemo(() => {
     if (!caduca) return null
@@ -395,7 +409,9 @@ function Formulario({
         void onGuardar({
           titulo: titulo.trim(),
           cuerpo: cuerpo.trim(),
-          eventoAt: evento ? new Date(evento).toISOString() : null,
+          eventoAt: instante,
+          // Sin fecha no hay zona que guardar: una zona suelta no dice nada.
+          eventoZona: instante ? zona : null,
           ctaTexto: ctaTexto.trim() || null,
           ctaUrl: ctaUrl.trim() || null,
           caducaAt: caduca ? new Date(caduca).toISOString() : null,
@@ -456,12 +472,22 @@ function Formulario({
 
       <div>
         <Rotulo>Fecha del encuentro · opcional</Rotulo>
-        <input type="datetime-local" value={evento}
-          onChange={(e) => setEvento(e.target.value)} className={CAMPO} />
+        <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+          <input type="datetime-local" value={evento}
+            onChange={(e) => setEvento(e.target.value)} className={CAMPO} />
+          <select value={zona} onChange={(e) => setZona(e.target.value)}
+            className={CAMPO + " sm:w-[230px]"} aria-label="Zona horaria del encuentro">
+            {ZONAS_HORARIAS.map((z) => (
+              <option key={z.id} value={z.id}>{z.etiqueta}</option>
+            ))}
+          </select>
+        </div>
         <p className="mt-1 text-[10px] text-[#6a6a7a]">
-          Solo si el aviso es una cita. Es lo que hace que la portada diga
-          «mañana · 11:00» y pinte el punto de color.
+          Solo si el aviso es una cita. Escribe la hora <strong className="text-[#a8a8c0]">del
+          sitio que elijas al lado</strong>, no la de tu reloj. Cada miembro la verá
+          traducida a la suya.
         </p>
+        <Husos instante={instante} zona={zona} />
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -490,6 +516,54 @@ function Formulario({
         </button>
       </div>
     </form>
+  )
+}
+
+/**
+ * Qué hora le llega a cada sitio. Se enseña MIENTRAS se escribe.
+ *
+ * ── POR QUÉ NO BASTA CON GUARDAR BIEN LA ZONA ─────────────────────────────
+ * Guardarla arregla la traducción, pero no la decisión. Quien convoca a las
+ * 10:00 de México no tiene forma de saber que en España son las cinco de la
+ * tarde y en Buenos Aires la una, y esas tres cosas no se parecen en nada a
+ * la hora de ponerle fecha a un directo.
+ *
+ * Por eso esto está debajo del campo y no detrás de un botón: la única manera
+ * de que sirva es que se lea sin haberlo buscado.
+ */
+// Los cuatro grupos donde está la Red. No son todos los países: son los
+// cuatro relojes distintos que cubren a casi todo el mundo.
+const REFERENCIAS = [
+  "America/Mexico_City",
+  "America/Bogota",
+  "America/Argentina/Buenos_Aires",
+  "Europe/Madrid",
+]
+
+function Husos({ instante, zona }: { instante: string | null; zona: string }) {
+  const filas = useMemo(() => {
+    if (!instante) return []
+    // La zona elegida va primera aunque no esté entre las cuatro: es el ancla,
+    // y es la hora que se va a escribir en el texto del anuncio.
+    return mismaHoraEn(instante, [zona, ...REFERENCIAS.filter((z) => z !== zona)])
+  }, [instante, zona])
+
+  if (filas.length === 0) return null
+
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border border-[#2f2f42] bg-[#0a0a14] px-3 py-2"
+      style={{ borderRadius: 8 }}>
+      <Globe size={12} className="text-[#6D4A9B]" aria-hidden />
+      {filas.map((f, i) => (
+        <span key={f.zona}
+          className={
+            "text-[11px] [font-family:var(--font-mono)] " +
+            (i === 0 ? "font-semibold text-[#c3b2e0]" : "text-[#8b90b4]")
+          }>
+          {f.nombre} <span className="text-[#F3F6FA]">{f.cuando}</span>
+        </span>
+      ))}
+    </div>
   )
 }
 
@@ -524,4 +598,24 @@ function fecha(iso: string): string {
       day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
     })
   } catch { return iso }
+}
+
+/**
+ * ISO → la casilla, leído en la zona del encuentro (no en la del aparato).
+ *
+ * Si esto usara la hora local, abrir una convocatoria de «10:00 México» desde
+ * cualquier otro sitio enseñaría otra hora en la casilla, y darle a guardar
+ * sin tocar nada movería el encuentro.
+ */
+function paraCampoEnZona(iso: string | null | undefined, zona: string): string {
+  if (!iso) return ""
+  const p = paredEnZona(iso, zona)
+  return p ? `${p.fecha}T${p.hora}` : ""
+}
+
+/** La casilla → ISO, interpretando lo escrito en la zona elegida. */
+function instanteDeCampo(valor: string, zona: string): string | null {
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(valor)
+  if (!m) return null
+  return instanteEnZona(m[1], m[2], zona)
 }

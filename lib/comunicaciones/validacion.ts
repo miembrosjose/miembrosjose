@@ -14,6 +14,7 @@ import type { Comunicacion } from "./tipos"
 import { TIPOS } from "./tipos"
 import { esUrlValida } from "./plantilla"
 import { destinoDeAvisoValido, rutaDeLaPlataformaExiste } from "./destinos"
+import { zonaConocida } from "@/lib/zonas"
 
 export type Hallazgo = {
   campo: string
@@ -408,75 +409,16 @@ export function validarComunicacion(
   return { puedeEnviar: errores.length === 0, errores, avisos }
 }
 
-/** ¿El entorno reconoce esta zona horaria? */
-export function zonaConocida(zona: string): boolean {
-  try {
-    new Intl.DateTimeFormat("es-ES", { timeZone: zona })
-    return true
-  } catch {
-    return false
-  }
-}
-
-/**
- * Las zonas que se ofrecen en el panel.
- *
- * No son todas las del mundo: son donde está La Red. Una lista de cuatrocientas
- * zonas obliga a buscar; una de doce se lee. Si algún día hace falta otra, se
- * añade aquí.
- */
-export const ZONAS_HORARIAS: Array<{ id: string; etiqueta: string }> = [
-  { id: "America/Mexico_City", etiqueta: "México (Ciudad de México)" },
-  { id: "America/Bogota", etiqueta: "Colombia · Perú · Ecuador (Bogotá)" },
-  { id: "America/Lima", etiqueta: "Perú (Lima)" },
-  { id: "America/Santiago", etiqueta: "Chile (Santiago)" },
-  { id: "America/Argentina/Buenos_Aires", etiqueta: "Argentina (Buenos Aires)" },
-  { id: "America/Caracas", etiqueta: "Venezuela (Caracas)" },
-  { id: "America/Guatemala", etiqueta: "Guatemala · El Salvador" },
-  { id: "America/Santo_Domingo", etiqueta: "República Dominicana" },
-  { id: "America/New_York", etiqueta: "Estados Unidos (Este)" },
-  { id: "America/Los_Angeles", etiqueta: "Estados Unidos (Pacífico)" },
-  { id: "Europe/Madrid", etiqueta: "España (Madrid)" },
-  { id: "UTC", etiqueta: "UTC" },
-]
-
-/**
- * De «fecha + hora + zona» al instante exacto.
- *
- * ── POR QUÉ NO BASTA new Date("2026-09-26T19:00") ──────────────────────────
- * Esa cadena la interpreta el navegador en SU zona horaria, no en la elegida.
- * Programar «19:00 México» desde un portátil en Madrid daría las 19:00 de
- * Madrid: siete horas antes de lo que se quería, y sin ningún aviso.
- *
- * Aquí se calcula al revés: se toma una hora tentativa, se pregunta qué hora
- * marca en la zona de destino, y se corrige por la diferencia. Dos pasadas
- * bastan incluso cuando el ajuste cruza un cambio de horario de verano.
- */
-export function instanteEnZona(fecha: string, hora: string, zona: string): string | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fecha)
-  const h = /^(\d{1,2}):(\d{2})$/.exec(hora)
-  if (!m || !h) return null
-  if (!zonaConocida(zona)) return null
-
-  const deseado = Date.UTC(+m[1], +m[2] - 1, +m[3], +h[1], +h[2], 0, 0)
-
-  const desfase = (instante: number): number => {
-    const f = new Intl.DateTimeFormat("en-US", {
-      timeZone: zona,
-      year: "numeric", month: "2-digit", day: "2-digit",
-      hour: "2-digit", minute: "2-digit", second: "2-digit",
-      hour12: false,
-    }).formatToParts(new Date(instante))
-    const g = (t: string) => Number(f.find((p) => p.type === t)?.value ?? "0")
-    // `hour` puede venir como 24 a medianoche en algunos entornos.
-    const hh = g("hour") % 24
-    const comoZona = Date.UTC(g("year"), g("month") - 1, g("day"), hh, g("minute"), g("second"))
-    return comoZona - instante
-  }
-
-  let resultado = deseado - desfase(deseado)
-  resultado = deseado - desfase(resultado)
-
-  const d = new Date(resultado)
-  return Number.isFinite(d.getTime()) ? d.toISOString() : null
-}
+// ── LAS ZONAS HORARIAS VIVEN EN lib/zonas.ts ──────────────────────────────
+// Estaban aquí, y el panel de Novedades tenía que poder usarlas sin arrastrar
+// todo el validador de comunicaciones. Se vuelven a exportar desde aquí para
+// que nada de lo que ya las importaba tenga que cambiar.
+export {
+  ZONAS_HORARIAS,
+  ZONA_POR_DEFECTO,
+  zonaConocida,
+  nombreDeZona,
+  instanteEnZona,
+  paredEnZona,
+  mismaHoraEn,
+} from "@/lib/zonas"
