@@ -17,6 +17,7 @@ import { NextResponse } from "next/server"
 import { requireAdmin } from "@/lib/admin-auth"
 import { getSupabaseServer } from "@/lib/supabase/server"
 import { leerVturb, miniaturaExiste } from "@/lib/red/vturb"
+import { portadaAceptable, portadaTrasCambiarVideo } from "@/lib/red/portada"
 import { normalizarFecha, problemaConLosCampos } from "@/lib/red/grabaciones"
 
 export const runtime = "nodejs"
@@ -49,8 +50,23 @@ export async function PATCH(
   let previsualizacion: {
     encontrada: boolean
     url: string | null
-    origen: "codigo" | "deducida"
+    origen: "codigo" | "deducida" | "propia"
   } | null = null
+
+  // ── LA PORTADA ELEGIDA A MANO ───────────────────────────────────────
+  const base = process.env.R2_PUBLIC_URL || ""
+  let propia: string | null = null
+  if (body.portada !== undefined && body.portada !== null && body.portada !== "") {
+    if (!portadaAceptable(body.portada, base)) {
+      return NextResponse.json(
+        { error: "Esa portada no sale del almacén de la plataforma." },
+        { status: 400 },
+      )
+    }
+    propia = body.portada
+    parche.miniatura = propia
+    previsualizacion = { encontrada: true, url: propia, origen: "propia" }
+  }
 
   if (typeof body.titulo === "string") parche.titulo = body.titulo.trim()
   if (typeof body.descripcion === "string") {
@@ -79,15 +95,36 @@ export async function PATCH(
       return NextResponse.json({ error: lectura.motivo }, { status: 400 })
     }
     const g = lectura.grabacion
-    const hay = await miniaturaExiste(g.miniatura)
     parche.embed = g.embed
     parche.cuenta_id = g.cuentaId
     parche.player_id = g.playerId
-    parche.miniatura = hay ? g.miniatura : null
-    previsualizacion = {
-      encontrada: hay,
-      url: hay ? g.miniatura : null,
-      origen: g.miniaturaDelCodigo ? "codigo" : "deducida",
+
+    if (propia) {
+      // Se mandaron las dos cosas en el mismo guardado: manda la elegida.
+      previsualizacion = { encontrada: true, url: propia, origen: "propia" }
+    } else {
+      // ── POR QUÉ HAY QUE LEER LA QUE YA HABÍA ──────────────────────────
+      // Cambiar el código de VTurb recalcula la portada, y eso está bien
+      // mientras la ponga VTurb. Pero si alguien eligió un fotograma a
+      // mano, corregir aquí una errata se la borraría, y nadie
+      // relacionaría una cosa con la otra.
+      const previa = await (await getSupabaseServer())
+        .from("network_recordings")
+        .select("miniatura")
+        .eq("id", numero)
+        .maybeSingle()
+      const actual = (previa.data?.miniatura as string | null) ?? null
+
+      const hay = await miniaturaExiste(g.miniatura)
+      const queda = portadaTrasCambiarVideo(actual, hay ? g.miniatura : null)
+      parche.miniatura = queda
+      previsualizacion = {
+        encontrada: queda !== null,
+        url: queda,
+        origen: queda && queda === actual && queda !== g.miniatura
+          ? "propia"
+          : g.miniaturaDelCodigo ? "codigo" : "deducida",
+      }
     }
   }
 

@@ -181,7 +181,11 @@ export function useGrabacionesAdmin() {
   }, [refrescar])
 
   const crear = useCallback(
-    async (datos: { titulo: string; descripcion: string; embed: string; fecha?: string }) => {
+    async (datos: {
+      titulo: string; descripcion: string; embed: string; fecha?: string
+      /** La portada elegida a mano. Sin ella manda la que genere VTurb. */
+      portada?: string | null
+    }) => {
       const r = await fetch("/api/admin/grabaciones", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -202,7 +206,10 @@ export function useGrabacionesAdmin() {
   )
 
   const editar = useCallback(
-    async (id: number, parche: Partial<GrabacionAdmin> & { embed?: string }) => {
+    async (
+      id: number,
+      parche: Partial<GrabacionAdmin> & { embed?: string; portada?: string | null },
+    ) => {
       const r = await fetch(`/api/admin/grabaciones/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },

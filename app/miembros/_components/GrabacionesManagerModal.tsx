@@ -31,6 +31,8 @@ import {
   AlertTriangle, ImageOff, Film,
 } from "lucide-react"
 import { leerVturb } from "@/lib/red/vturb"
+import { esPortadaPropia } from "@/lib/red/portada"
+import { SelectorDePortada } from "./SelectorDePortada"
 import { useGrabacionesAdmin, type GrabacionAdmin } from "../_lib/use-grabaciones"
 
 type Props = { open: boolean; onClose: () => void }
@@ -322,7 +324,11 @@ function Accion({
 //  EL FORMULARIO
 // ═══════════════════════════════════════════════════════════════════════════
 
-type Datos = { titulo: string; descripcion: string; embed: string; fecha?: string }
+type Datos = {
+  titulo: string; descripcion: string; embed: string; fecha?: string
+  /** Dirección de la portada elegida a mano, o null para quitarla. */
+  portada?: string | null
+}
 
 function Formulario({
   inicial, guardando, onGuardar, onCancelar,
@@ -342,6 +348,16 @@ function Formulario({
   // es exactamente lo que se va a guardar.
   const lectura = useMemo(() => (embed.trim() ? leerVturb(embed) : null), [embed])
   const [miniaturaFalla, setMiniaturaFalla] = useState(false)
+  // ── LA PORTADA ELEGIDA A MANO ──────────────────────────────────────
+  // `undefined` significa «no se ha tocado»: al editar, no se manda y el
+  // servidor deja la que hubiera. Una cadena la cambia; `null` la quita.
+  const yaEraPropia = esPortadaPropia(inicial?.miniatura)
+  const [portada, setPortada] = useState<string | null | undefined>(undefined)
+  const portadaAhora = portada !== undefined
+    ? portada
+    : yaEraPropia
+      ? (inicial?.miniatura ?? null)
+      : null
 
   const puedeGuardar =
     !!titulo.trim() && !guardando && (inicial ? true : !!lectura?.ok)
@@ -358,6 +374,9 @@ function Formulario({
           descripcion: descripcion.trim(),
           embed: embed.trim(),
           fecha,
+          // Solo si se tocó: al editar el título de una grabación, su
+          // portada no tiene por qué entrar en el guardado.
+          ...(portada !== undefined ? { portada } : {}),
         })
       }}
     >
@@ -460,6 +479,20 @@ function Formulario({
           </div>
         </div>
       )}
+
+      {/* ── LA PORTADA ─────────────────────────────────────────────────
+          VTurb elige la suya del principio del vídeo, que es donde está la
+          carátula. Aquí se saca un fotograma donde aparezca alguien. */}
+      <div>
+        <Rotulo>Portada · opcional</Rotulo>
+        <SelectorDePortada actual={portadaAhora} onElegida={setPortada} />
+        {!portadaAhora && (
+          <p className="mt-1 text-[10px] leading-relaxed text-[#6a6a7a]">
+            Si no pones ninguna se usa la que genere VTurb, que suele ser la
+            carátula del principio.
+          </p>
+        )}
+      </div>
 
       <div className="flex items-center gap-2">
         <button

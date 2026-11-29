@@ -19,6 +19,7 @@ import { NextResponse } from "next/server"
 import { requireAdmin } from "@/lib/admin-auth"
 import { getSupabaseServer } from "@/lib/supabase/server"
 import { leerVturb, miniaturaExiste } from "@/lib/red/vturb"
+import { portadaAceptable } from "@/lib/red/portada"
 import { faltaLaTabla, normalizarFecha, problemaConLosCampos } from "@/lib/red/grabaciones"
 
 export const runtime = "nodejs"
@@ -76,8 +77,21 @@ export async function POST(req: Request) {
 
   const fecha = normalizarFecha(body.fecha) as string | null
 
-  // La miniatura solo se guarda si existe. Ver lib/red/vturb.ts.
-  const hayMiniatura = await miniaturaExiste(g.miniatura)
+  // ── LA PORTADA ELEGIDA A MANO MANDA ─────────────────────────────────
+  // Si en el panel se eligió un fotograma, esa es la portada y no hace
+  // falta preguntarle nada a VTurb. Se comprueba que sale de nuestro
+  // almacén: esta dirección acaba en la previsualización de Telegram.
+  const base = process.env.R2_PUBLIC_URL || ""
+  const propia = portadaAceptable(body.portada, base) ? body.portada : null
+  if (body.portada !== undefined && body.portada !== null && body.portada !== "" && !propia) {
+    return NextResponse.json(
+      { error: "Esa portada no sale del almacén de la plataforma." },
+      { status: 400 },
+    )
+  }
+
+  // La de VTurb solo se guarda si existe de verdad. Ver lib/red/vturb.ts.
+  const hayMiniatura = propia ? false : await miniaturaExiste(g.miniatura)
 
   const supabase = await getSupabaseServer()
   const { data, error } = await supabase
@@ -89,7 +103,7 @@ export async function POST(req: Request) {
       embed: g.embed,
       cuenta_id: g.cuentaId,
       player_id: g.playerId,
-      miniatura: hayMiniatura ? g.miniatura : null,
+      miniatura: propia ?? (hayMiniatura ? g.miniatura : null),
       ...(fecha ? { fecha } : {}),
       // Nace en borrador a propósito: primero se mira que la
       // previsualización y el reproductor son los correctos, después se
@@ -112,8 +126,8 @@ export async function POST(req: Request) {
       // Lo que el panel le cuenta a quien acaba de pegar el código.
       previsualizacion: {
         encontrada: hayMiniatura,
-        url: hayMiniatura ? g.miniatura : null,
-        origen: g.miniaturaDelCodigo ? "codigo" : "deducida",
+        url: propia ?? (hayMiniatura ? g.miniatura : null),
+        origen: propia ? "propia" : g.miniaturaDelCodigo ? "codigo" : "deducida",
       },
     },
     { status: 201 },
