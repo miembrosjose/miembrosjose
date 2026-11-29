@@ -195,10 +195,40 @@
   line-height: 1.35;
   color: #F3F6FA;
   /* Una sola línea con puntos suspensivos: la fila mide lo mismo siempre y
-     la lista se lee como una lista. El título entero está al desplegar. */
+     la lista se lee como una lista. */
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ── EN UN TELÉFONO, UNA LÍNEA NO ES UNA LÍNEA ────────────────────────────
+   En pantalla ancha el título cabe entero y el recorte no llega a actuar.
+   En un móvil corta por la mitad: «¡Ya puedes ver la grabación de la
+   segunda r…» no dice de qué es la novedad, que es lo único que esa línea
+   tiene que decir. Dos líneas caben sin romper el ritmo de la lista —la
+   fila sigue teniendo un alto máximo— y la tercera ya sería un párrafo. */
+@media (max-width: 639px) {
+  .titulo {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+}
+
+/* ── ABIERTA, EL TÍTULO ENTERO ────────────────────────────────────────────
+   Decía el comentario de arriba que el título completo estaba al desplegar,
+   y no era verdad: seguía recortado con la novedad abierta debajo. Si estás
+   leyendo ESA novedad, esconderle el nombre no ahorra nada; solo deja la
+   frase a medias encima del texto que la termina. */
+.filaAbierta .titulo {
+  display: block;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
 }
 
 .pasado .titulo { color: #a6abc4; }
