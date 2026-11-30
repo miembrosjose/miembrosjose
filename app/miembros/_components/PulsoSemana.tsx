@@ -56,11 +56,23 @@ type Datos = {
  * Están escritos para que los tres se puedan hacer sin nadie más. En los
  * mockups eran cuatro e incluían "lee a otros" y "responde a alguien", que hoy
  * no se pueden cumplir: prometerlos sería mentir.
+ *
+ * ── POR QUÉ NO HABLAN DE OBSERVAR ─────────────────────────────────────────
+ * Decían «Observa: durante la semana, fíjate en lo que va apareciendo». Eso
+ * vale para una pregunta de reflexión y NO vale para ninguna otra cosa. El
+ * 29-11-2026 el Pulso pidió preguntas para canalizar en el encuentro, y el
+ * recuadro seguía mandando observar durante la semana algo que había que
+ * escribir ese día.
+ *
+ * Estos tres valen para las dos, y para las que vengan. Si algún día hace
+ * falta especializarlos, que sea haciéndolos editables desde el panel —no
+ * reescribiéndolos aquí para el Pulso de esa semana, que es volver al mismo
+ * sitio—.
  */
 const PASOS = [
-  { n: "1", titulo: "Detente", texto: "Lee la pregunta y quédate con ella un momento antes de contestar." },
-  { n: "2", titulo: "Observa", texto: "Durante la semana, fíjate en lo que va apareciendo. No hay respuestas correctas." },
-  { n: "3", titulo: "Escribe", texto: "Comparte lo que viste. Queda aquí para quien llegue después." },
+  { n: "1", titulo: "Detente", texto: "Lee la pregunta y quédate con ella un momento antes de escribir. No hay respuestas correctas." },
+  { n: "2", titulo: "Sé concreto", texto: "Lo general no devuelve nada. Cuanto más tuyo y más preciso, mejor." },
+  { n: "3", titulo: "Déjalo aquí", texto: "Lo que escribas se queda en la Red, para quien llegue después." },
 ]
 
 /** Variante compacta para la home; completa para La Red. */
@@ -336,7 +348,9 @@ export function PulsoSemana({ compacto = false, onIrALaRed }: Props) {
             className={s.campo}
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
-            placeholder="Lo que estás observando esta semana…"
+            // Neutral a propósito: una semana se pide una observación y a la
+            // siguiente una pregunta. Ver el comentario de PASOS.
+            placeholder="Escribe aquí lo tuyo…"
             rows={compacto ? 2 : 3}
             maxLength={2000}
           />
@@ -347,7 +361,7 @@ export function PulsoSemana({ compacto = false, onIrALaRed }: Props) {
             onClick={publicar}
             disabled={enviando || texto.trim().length === 0}
           >
-            <Send size={14} /> {yaRespondi ? "Guardar cambios" : "Compartir mi observación"}
+            <Send size={14} /> {yaRespondi ? "Guardar cambios" : "Compartir mi respuesta"}
           </button>
         </div>
       )}
