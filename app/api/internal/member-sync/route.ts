@@ -34,6 +34,7 @@ import {
   COLUMNAS_DE_REGALO,
   type CamposDeRegalo,
 } from "./regalo"
+import { estadoQueToca, avisoContradictorio } from "./estado"
 
 const MAX_BODY_BYTES = 8 * 1024 // 8 KB — el payload es pequeño
 const ACTIONS = new Set(["activate", "renew", "past_due", "cancel"] as const)
@@ -241,12 +242,15 @@ async function applyMembership(
     regalo: CamposDeRegalo
   },
 ) {
-  const desiredStatus =
-    p.action === "activate" || p.action === "renew"
-      ? "active"
-      : p.action === "past_due"
-        ? "past_due"
-        : "canceled"
+  // El estado de la fila se decide en `estado.ts`, que explica por qué un
+  // aviso puede contradecirse a sí mismo y por qué, cuando eso pasa, manda
+  // Stripe. Aquí solo se registra que ocurrió — sin el correo — para que el
+  // día que se repita se vea en los logs y no haya que esperar a que alguien
+  // escriba diciendo que no puede entrar.
+  const desiredStatus = estadoQueToca(p.action, p.subscriptionStatus)
+  if (avisoContradictorio(p.action, p.subscriptionStatus)) {
+    console.warn("[member-sync] stage=estado code=past_due_con_stripe_active — se respeta Stripe")
+  }
 
   // El email ya viene normalizado a minúsculas y SIEMPRE se guarda así, por lo
   // que .eq() coincide; el índice UNIQUE sobre lower(email) es la garantía final.
