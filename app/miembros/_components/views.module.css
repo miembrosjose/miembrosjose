@@ -125,3 +125,105 @@
 @media (max-width: 768px) {
   .arriba { padding-top: 1rem; padding-bottom: 1rem; }
 }
+
+/* ── UNA SECCIÓN QUE DESAPARECE CUANDO SU CONTENIDO NO SE DIBUJA ─────────
+ * Varios bloques de la portada deciden solos si tienen algo que enseñar y
+ * devuelven null cuando no: los avisos, los próximos encuentros, las últimas
+ * grabaciones. Pero la <section> que los envuelve sí existe siempre, y con
+ * ella sus 5rem de relleno arriba y abajo. El resultado era un salto en
+ * blanco de diez centímetros en medio de la página, sin nada dentro.
+ *
+ * Esto lo resuelve donde está el problema —en la caja, no en cada
+ * componente—: si la sección no tiene NINGÚN hijo que sea un elemento, se
+ * borra entera. Los espacios y saltos de línea del JSX no cuentan como
+ * hijos, así que una sección «vacía» lo está de verdad.
+ *
+ * Importante para quien añada un bloque aquí: si envuelves el componente en
+ * un <div>, esto deja de funcionar. El div es un hijo, siempre. Cuelga el
+ * componente directamente de la sección. */
+.seccionSiHay:not(:has(> *)) {
+  display: none;
+}
+
+/* ── COMUNIDAD — el Pulso y las Novedades, uno al lado del otro ──────────
+ * Aquí el truco de arriba no sirve: esta sección tiene además su cabecera,
+ * que es un hijo y existe siempre. Lo que hay que mirar es si la rejilla de
+ * dentro tiene algo. */
+.seccionComunidad:not(:has(.comunidad > *)) {
+  display: none;
+}
+
+.comunidad {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  align-items: stretch;
+}
+
+/* Sin `:nth-child` a propósito. Cualquiera de los dos puede no dibujarse, y
+ * con posiciones fijas el que quedara solo heredaría el ancho del hueco del
+ * otro. Así el primero que haya manda, y si está solo ocupa el ancho entero. */
+.comunidad > * {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+/* El Pulso va primero y ocupa más: una pregunta abierta pide responder, y
+ * las novedades solo informan.
+ *
+ * El `max-width` y los márgenes automáticos son para desarmar los suyos: el
+ * aviso del Pulso trae `max-width: 1100px; margin: 0 auto` de cuando era una
+ * sección suelta y centrada (pulso.module.css, `.aviso`). Dentro de esta
+ * rejilla y en una pantalla de 1920 eso lo encogía dentro de su propio hueco
+ * y lo dejaba con un palmo de vacío a cada lado.
+ *
+ * Va en `:first-child` y no en `> *` a propósito: dos clases pesan más que
+ * una, así que esto gana al estilo del propio componente pase lo que pase
+ * con el orden de los archivos CSS en el paquete, que no está garantizado. */
+.comunidad > *:first-child {
+  flex-grow: 2.2;
+  max-width: none;
+  margin-left: 0;
+  margin-right: 0;
+}
+
+/* ── TIENDA — la cabecera es una barra, no un rótulo ─────────────────────
+ * La Tienda es la única sección de la portada que vende. Con la misma
+ * cabecera que las demás —un rótulo pequeño y un título— pasaba igual de
+ * desapercibida que «Recursos», y encima iba la última.
+ *
+ * Una barra ancha dorada a lo ancho del contenido la separa de lo que viene
+ * antes sin gritar. El dorado es el de la marca (--gold), el mismo que ya
+ * distinguía estas tarjetas de las violetas de Biblioteca.
+ *
+ * No es un enlace: la Tienda no es otra pantalla, es esta sección. Lo que
+ * hay debajo ya es la tienda. */
+.cabeceraTienda {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  min-height: 64px;
+  padding: 0.75rem 1.5rem;
+  margin-bottom: 1.5rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(217, 184, 102, 0.32);
+  background: linear-gradient(90deg, rgba(217, 184, 102, 0.1), rgba(217, 184, 102, 0.02));
+}
+
+.cabeceraTienda svg { color: var(--gold); flex-shrink: 0; }
+
+.tituloTienda {
+  flex-grow: 1;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--gold-soft);
+}
+
+@media (max-width: 480px) {
+  .cabeceraTienda { padding: 0.7rem 1rem; gap: 0.65rem; }
+  .tituloTienda { font-size: 1.2rem; }
+}

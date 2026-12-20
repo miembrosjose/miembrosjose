@@ -45,8 +45,13 @@ export function TiendaCarousel({
 }: {
   /** Filtra los productos por sección: "biblioteca" (default) o "tienda". */
   category?: string
-  /** Estilo visual: "biblioteca" (violeta) o "tienda" (dorado, diferenciado). */
-  variant?: "biblioteca" | "tienda"
+  /**
+   * Estilo visual:
+   *   "biblioteca"  violeta, rejilla compacta de pie (Recursos)
+   *   "tienda"      dorado, tarjeta grande (Tienda)
+   *   "libreria"    tarjetas anchas y tumbadas (Biblioteca: guías y textos)
+   */
+  variant?: "biblioteca" | "tienda" | "libreria"
   /** Tarjeta opcional que se renderiza como primer elemento del grid. */
   leadingCard?: React.ReactNode
   /** Oculta productos que cumplan el predicado (p.ej. los que ya se muestran como leadingCard). */
@@ -57,8 +62,14 @@ export function TiendaCarousel({
   const [openProduct, setOpenProduct] = useState<DbProduct | null>(null)
   const [checkoutProduct, setCheckoutProduct] = useState<DbProduct | null>(null)
   const isTienda = variant === "tienda"
-  // La Tienda conserva su tamaño; las secciones de módulos van compactas.
-  const rejilla = isTienda ? styles.grid : styles.gridCompacto
+  const isLibreria = variant === "libreria"
+  // La Tienda conserva su tamaño; los módulos van compactos; la Biblioteca
+  // va tumbada, porque de un texto decide el título y no la portada.
+  const rejilla = isTienda
+    ? styles.grid
+    : isLibreria
+      ? styles.gridAncho
+      : styles.gridCompacto
 
   // Filtra por categoría (sin categoría = "biblioteca") y ordena por fecha.
   const orderedProducts = useMemo(
@@ -132,7 +143,7 @@ export function TiendaCarousel({
             key={p.id}
             type="button"
             onClick={() => { if (!comingSoon) handleClick(p) }}
-            className={`${styles.card} ${isTienda ? styles.cardTienda : ""} ${(isLockedForUser || comingSoon) ? styles.cardLocked : ""}`}
+            className={`${styles.card} ${isTienda ? styles.cardTienda : ""} ${isLibreria ? styles.cardAncha : ""} ${(isLockedForUser || comingSoon) ? styles.cardLocked : ""}`}
             style={
               comingSoon
                 ? { filter: "grayscale(0.55) brightness(0.8)", cursor: "default" }

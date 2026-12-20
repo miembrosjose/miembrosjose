@@ -1,12 +1,26 @@
 ﻿/* CSS extraído.
  * Adaptado pra CSS Modules. */
 
+/* ── EL CARTEL YA NO OCUPA LA PANTALLA ENTERA ───────────────────────────
+   Antes medía 100vh: para ver la primera temporada había que bajar una
+   pantalla completa, y en el móvil eso son dos gestos antes de llegar a lo
+   que la persona viene a hacer. Ahora es una tarjeta contenida con un borde
+   por debajo, así se ve que la página continúa.
+
+   `--nav-alto` es lo que mide la barra de navegación, que está fija por
+   encima de todo. Son las mismas cuentas de navbar.module.css —relleno
+   arriba y abajo más los 36 píxeles del avatar— y la zona segura del iPhone,
+   que fuera de la aplicación instalada vale 0. Si allí cambia el relleno,
+   aquí hay que cambiarlo también: no hay forma de leerlo desde CSS. */
 .hero {
+  --nav-alto: calc(76px + env(safe-area-inset-top, 0px));
   position: relative;
-  min-height: 100vh;
+  min-height: clamp(340px, 44vh, 460px);
   display: flex;
   align-items: center;
-  padding: 6rem 2.5rem 4rem;
+  margin: calc(var(--nav-alto) + 1.25rem) 2.5rem 0;
+  border: 1px solid var(--border-subtle);
+  padding: 0;
   overflow: hidden;
 }
 
@@ -58,14 +72,18 @@
   transition: opacity 0.3s linear;
 }
 
+/* El velo que deja leer el texto encima del vídeo. Cuando el cartel ocupaba
+   la pantalla entera, el degradado de abajo terminaba en negro opaco para
+   fundirse con la página. Ahora es una tarjeta con su propio borde, y ese
+   negro opaco se veía como una banda sucia en el canto inferior. */
 .bg::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: 1;
   background:
-    linear-gradient(90deg, rgba(10, 10, 15, 0.95) 0%, rgba(10, 10, 15, 0.6) 50%, rgba(10, 10, 15, 0.3) 100%),
-    linear-gradient(180deg, transparent 60%, rgba(10, 10, 15, 1) 100%);
+    linear-gradient(90deg, rgba(10, 10, 15, 0.95) 0%, rgba(10, 10, 15, 0.58) 48%, rgba(10, 10, 15, 0.12) 100%),
+    linear-gradient(180deg, transparent 58%, rgba(10, 10, 15, 0.62) 100%);
   pointer-events: none;
 }
 
@@ -79,7 +97,8 @@
 .content {
   position: relative;
   z-index: 2;
-  max-width: 720px;
+  max-width: 620px;
+  padding: clamp(1.75rem, 3.4vw, 3.5rem);
   animation: heroSlideIn 0.8s ease 0.2s backwards;
 }
 
@@ -133,10 +152,10 @@
 .title {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: clamp(2.5rem, 6vw, 4.5rem);
-  line-height: 1;
+  font-size: clamp(2.1rem, 4.4vw, 3.5rem);
+  line-height: 1.02;
   letter-spacing: -0.02em;
-  margin-bottom: 1.25rem;
+  margin-bottom: 1rem;
   text-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
   color: var(--text-primary);
 }
@@ -148,51 +167,28 @@
 }
 
 .description {
-  font-size: 1rem;
+  font-size: 1.0625rem;
   color: var(--text-secondary);
-  line-height: 1.6;
-  margin-bottom: 2rem;
-  max-width: 540px;
+  line-height: 1.5;
+  margin-bottom: 1.25rem;
+  max-width: 440px;
 }
 
-.progressInfo {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+/* ── DÓNDE SE QUEDÓ, EN UNA LÍNEA ───────────────────────────────────────
+   Aquí había una barra de progreso con su punto brillante. Ocupaba el ancho
+   del cartel para decir un número que ya está en la palabra «Continuar»: si
+   el botón dice continuar, es que hay algo empezado.
+
+   Lo que sí hacía falta es saber POR DÓNDE se va, y para eso basta un
+   renglón. Si no hay nada empezado no se dibuja: un «0 %» recibe a quien
+   acaba de entrar con la cuenta de todo lo que le falta. */
+.avance {
   font-family: var(--font-mono);
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-  letter-spacing: 0.05em;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-}
-
-.progressBar {
-  flex: 1;
-  max-width: 320px;
-  height: 3px;
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.progressFill {
-  height: 100%;
-  background: linear-gradient(90deg, var(--accent-red), var(--accent-red-hover));
-  position: relative;
-  transition: width 0.4s ease;
-}
-
-.progressFill::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  top: -2px;
-  width: 7px;
-  height: 7px;
-  background: var(--accent-red);
-  border-radius: 50%;
-  box-shadow: 0 0 12px var(--accent-red);
+  color: var(--text-secondary);
+  margin-bottom: 1.5rem;
 }
 
 .actions {
@@ -264,10 +260,32 @@
   border-color: var(--text-secondary);
 }
 
+/* La barra de navegación se encoge en estos mismos dos puntos de ruptura
+   (navbar.module.css). Si no se encogiera aquí el mismo hueco, el cartel
+   quedaría flotando con un dedo de aire vacío por encima. */
+@media (max-width: 968px) {
+  .hero {
+    --nav-alto: calc(68px + env(safe-area-inset-top, 0px));
+  }
+}
+
 @media (max-width: 768px) {
   .hero {
-    min-height: 76svh;
-    padding: 5rem 1.25rem 3rem;
+    /* En el teléfono el texto se lee de arriba abajo, no de izquierda a
+       derecha: el contenido se apoya en el borde inferior y el degradado del
+       velo gira para dejar ver el vídeo por arriba. */
+    min-height: clamp(300px, 52svh, 420px);
+    align-items: flex-end;
+    margin: calc(var(--nav-alto) + 0.75rem) 1.25rem 0;
+  }
+  .bg::before {
+    background:
+      linear-gradient(180deg, rgba(10, 10, 15, 0.2) 18%, rgba(10, 10, 15, 0.9) 78%);
+  }
+  .content {
+    max-width: none;
+    width: 100%;
+    padding: 1.5rem 1.25rem;
   }
   .actions {
     flex-direction: column;
@@ -280,36 +298,29 @@
     padding: 0.85rem 1.25rem !important;
     font-size: 0.8rem;
   }
-  .progressInfo {
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    font-size: 0.65rem;
-  }
-  .progressBar {
-    flex: 1 1 100%;
-    max-width: none;
-    order: 3;
-  }
 }
 
 @media (max-width: 480px) {
   .hero {
-    /* svh y no vh: en el móvil, vh cuenta la barra de direcciones y el hero
-       daba un salto al aparecer o esconderse. */
-    min-height: 68svh;
-    padding: 4.5rem 1rem 2.5rem;
+    --nav-alto: calc(63px + env(safe-area-inset-top, 0px));
+    margin-left: 1rem;
+    margin-right: 1rem;
   }
   .badge {
     font-size: 0.6rem;
     padding: 0.3rem 0.7rem;
-    margin-bottom: 1rem;
-  }
-  .title {
-    font-size: clamp(2rem, 9vw, 2.8rem);
     margin-bottom: 0.85rem;
   }
+  .title {
+    font-size: clamp(1.9rem, 8.5vw, 2.6rem);
+    margin-bottom: 0.65rem;
+  }
   .description {
-    font-size: 0.88rem;
-    margin-bottom: 1.5rem;
+    font-size: 0.9rem;
+    margin-bottom: 0.9rem;
+  }
+  .avance {
+    font-size: 0.65rem;
+    margin-bottom: 1.1rem;
   }
 }

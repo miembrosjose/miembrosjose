@@ -1,21 +1,28 @@
 "use client"
 
-// PRÓXIMO ENCUENTRO — el anuncio de la portada.
+// PRÓXIMOS ENCUENTROS — el anuncio de la portada.
 //
 // Lo que viene en vivo: meditaciones globales, transmisiones, encuentros de
 // ciudad. Va en la portada porque es lo que tiene fecha: si está enterrado en
 // una pestaña, la gente se entera cuando ya pasó.
 //
-// ── DISEÑADO PARA EMPEZAR CON UNO SOLO ─────────────────────────────────────
-// Hoy no hay encuentros y no hay miembros. Así que:
-//   · Sin encuentros, la sección NO aparece. Una rejilla vacía dice que aquí
-//     no pasa nada, y eso es peor que no decir nada.
-//   · Con uno, ocupa el ancho entero y se ve como un cartel. No se queda
-//     encogido a un tercio esperando compañía que no existe.
-//   · El número de confirmados solo sale a partir de uno. "0 asistirán" espanta.
+// ── POR QUÉ TRES TARJETAS IGUALES Y NO UN CARTEL ──────────────────────────
+// Antes el primero ocupaba el ancho entero como un cartel y el segundo caía
+// debajo en una línea pequeña. Eso se diseñó cuando no había ni un encuentro
+// convocado y la idea era que uno solo no se viera huérfano.
+//
+// Ya hay agenda, y un cartel por encuentro significa que el tercero no cabe
+// en la pantalla. Tres tarjetas del mismo tamaño caben en una fila, se
+// comparan de un vistazo —que es lo que uno hace con unas fechas— y en el
+// teléfono se apilan sin que ninguna pese más que las otras.
+//
+// ── SIGUE SIN DIBUJARSE CUANDO NO HAY NADA ────────────────────────────────
+// Sin encuentros, la sección NO aparece. Una rejilla vacía dice que aquí no
+// pasa nada, y eso es peor que no decir nada. El número de confirmados solo
+// sale a partir de uno: "0 asistirán" espanta.
 
-import { useEffect, useState } from "react"
-import { CalendarDays, Clock, MapPin, Radio, Video } from "lucide-react"
+import { useCallback, useEffect, useState } from "react"
+import { CalendarDays, Check, Clock, MapPin, Radio, Video } from "lucide-react"
 import s from "./proximo-encuentro.module.css"
 
 type Encuentro = {
@@ -29,6 +36,7 @@ type Encuentro = {
   donde: string
   cupo: number | null
   confirmados: number
+  miAsistencia: string | null
 }
 
 /** Fecha en palabras, con el día de la semana: ancla mejor que una cifra. */
@@ -56,8 +64,34 @@ function cuantoFalta(iso: string): string | null {
   return null
 }
 
+/**
+ * ¿Toca ya entrar? Quince minutos antes de la hora el enlace deja de ser un
+ * dato y pasa a ser la acción: a esa altura nadie quiere confirmar que va,
+ * quiere entrar.
+ */
+function esLaHora(iso: string): boolean {
+  const falta = new Date(iso).getTime() - Date.now()
+  return Number.isFinite(falta) && falta <= 15 * 60_000
+}
+
+/**
+ * La ilustración de cada tarjeta.
+ *
+ * Los encuentros no guardan portada —no hay columna para ello y no se va a
+ * inventar una migración solo por esto—, así que se dibuja. Va por el id y no
+ * por la posición en la lista: si se dibujara por posición, cada vez que pasa
+ * un encuentro todas las demás tarjetas cambiarían de color de golpe, y la
+ * página se sentiría inestable sin motivo.
+ */
+const FONDOS = [
+  "radial-gradient(52% 78% at 50% 108%, rgba(96,160,214,0.75), transparent 62%), radial-gradient(40% 60% at 22% 20%, rgba(109,74,155,0.5), transparent 64%), #070718",
+  "radial-gradient(44% 70% at 50% 54%, rgba(217,184,102,0.55), transparent 64%), radial-gradient(70% 90% at 50% 120%, rgba(109,74,155,0.42), transparent 62%), #0b0a16",
+  "linear-gradient(180deg, rgba(180,157,219,0.45), transparent 70%), radial-gradient(34% 56% at 50% 52%, rgba(138,99,184,0.85), transparent 66%), #08061a",
+]
+
 export function ProximoEncuentro({ onVerTodos }: { onVerTodos?: () => void }) {
   const [lista, setLista] = useState<Encuentro[] | null>(null)
+  const [guardando, setGuardando] = useState<number | null>(null)
 
   useEffect(() => {
     let vivo = true
@@ -70,109 +104,135 @@ export function ProximoEncuentro({ onVerTodos }: { onVerTodos?: () => void }) {
     return () => { vivo = false }
   }, [])
 
+  // Confirmar o retirar la asistencia. Es el MISMO endpoint que usa la
+  // pestaña de La Red, así que lo que se marque aquí se ve allí y al revés.
+  const responder = useCallback(async (e: Encuentro) => {
+    const quitar = e.miAsistencia === "voy"
+    setGuardando(e.id)
+    try {
+      const r = await fetch(`/api/red/encuentros/${e.id}`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ asistencia: quitar ? null : "voy" }),
+      })
+      if (!r.ok) throw new Error("no")
+      setLista((prev) =>
+        (prev ?? []).map((x) =>
+          x.id === e.id
+            ? {
+                ...x,
+                miAsistencia: quitar ? null : "voy",
+                confirmados: Math.max(0, x.confirmados + (quitar ? -1 : 1)),
+              }
+            : x,
+        ),
+      )
+    } catch {
+      // Sin red o rechazado: la tarjeta se queda como estaba. No se inventa
+      // una confirmación que el servidor no ha guardado.
+    } finally {
+      setGuardando(null)
+    }
+  }, [])
+
   // Sin nada que anunciar, la sección no existe.
   if (!lista || lista.length === 0) return null
-
-  const [principal, ...resto] = lista
 
   return (
     <section className={s.bloque}>
       <header className={s.cabecera}>
-        <p className={s.kicker}>
-          <Radio size={13} /> En vivo, próximamente
-        </p>
+        <div>
+          <p className={s.kicker}>
+            <Radio size={13} /> En vivo, próximamente
+          </p>
+          <h2 className={s.titulo}>
+            <span className={s.raya} aria-hidden />
+            Próximos encuentros
+          </h2>
+        </div>
+        {/* ── POR QUÉ NO DICE «VER CALENDARIO» ───────────────────────────
+            Porque todavía no hay calendario al que llevar. La pantalla de
+            convocatorias (EncuentrosRed.tsx) existe y funciona, pero no está
+            montada en ninguna parte: la pestaña «Encuentros» de La Red
+            enseña solo el archivo de grabaciones.
+
+            Un botón que promete un calendario y abre un archivo de vídeos
+            miente, así que dice lo que de verdad hay al otro lado. El día
+            que se monte la convocatoria, aquí se cambia una palabra. */}
         {onVerTodos && (
           <button type="button" className={s.verTodos} onClick={onVerTodos}>
-            Ver todos →
+            <CalendarDays size={15} aria-hidden />
+            Ver encuentros
           </button>
         )}
       </header>
 
       <div className={s.rejilla}>
-        {/* El principal ocupa el ancho: es un cartel, no una miniatura. */}
-        <article className={s.principal}>
-          <div className={s.fondo} aria-hidden />
-
-          <div className={s.contenido}>
-            <div className={s.etiquetas}>
-              <span className={principal.online ? s.etiquetaOnline : s.etiquetaPresencial}>
-                {principal.online ? <><Video size={11} /> En línea</> : <><MapPin size={11} /> Presencial</>}
-              </span>
-              {cuantoFalta(principal.empiezaEn) && (
-                <span className={s.cuenta}>{cuantoFalta(principal.empiezaEn)}</span>
-              )}
-            </div>
-
-            <h3 className={s.titulo}>{principal.titulo}</h3>
-            {principal.descripcion && (
-              <p className={s.descripcion}>{principal.descripcion}</p>
-            )}
-
-            <dl className={s.datos}>
-              <div>
-                <dt aria-hidden><CalendarDays size={13} /></dt>
-                <dd>{fecha(principal.empiezaEn)}</dd>
-              </div>
-              <div>
-                <dt aria-hidden><Clock size={13} /></dt>
-                <dd>{hora(principal.empiezaEn)}</dd>
-              </div>
-              {principal.donde && (
-                <div>
-                  <dt aria-hidden>{principal.online ? <Video size={13} /> : <MapPin size={13} />}</dt>
-                  <dd>{principal.donde}</dd>
+        {lista.map((e) => {
+          const confirmado = e.miAsistencia === "voy"
+          const entrarYa = e.online && e.enlace && esLaHora(e.empiezaEn)
+          return (
+            <article key={e.id} className={s.tarjeta}>
+              <div className={s.arte} style={{ background: FONDOS[e.id % FONDOS.length] }}>
+                <div className={s.etiquetas}>
+                  <span className={e.online ? s.etiquetaOnline : s.etiquetaPresencial}>
+                    {e.online ? <><Video size={11} /> En línea</> : <><MapPin size={11} /> Presencial</>}
+                  </span>
+                  {cuantoFalta(e.empiezaEn) && (
+                    <span className={s.cuenta}>{cuantoFalta(e.empiezaEn)}</span>
+                  )}
                 </div>
-              )}
-            </dl>
+              </div>
 
-            <div className={s.acciones}>
-              {principal.online && principal.enlace ? (
-                <a
-                  href={principal.enlace}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={s.principalBoton}
-                >
-                  Entrar a la transmisión
-                </a>
-              ) : onVerTodos ? (
-                <button type="button" className={s.principalBoton} onClick={onVerTodos}>
-                  Ver el encuentro
-                </button>
-              ) : null}
+              <div className={s.cuerpo}>
+                <h3 className={s.tarjetaTitulo}>{e.titulo}</h3>
 
-              {/* El contador solo cuando hay alguien. Un "0 asistirán" espanta
-                  más de lo que convoca. */}
-              {principal.confirmados > 0 && (
-                <span className={s.confirmados}>
-                  {principal.confirmados === 1
-                    ? "1 persona confirmada"
-                    : `${principal.confirmados} personas confirmadas`}
-                </span>
-              )}
-            </div>
-          </div>
-        </article>
+                <p className={s.dato}>
+                  <CalendarDays size={14} aria-hidden />
+                  <span>{fecha(e.empiezaEn)} · {hora(e.empiezaEn)}</span>
+                </p>
+                {e.donde && (
+                  <p className={s.dato}>
+                    {e.online ? <Video size={14} aria-hidden /> : <MapPin size={14} aria-hidden />}
+                    <span>{e.donde}</span>
+                  </p>
+                )}
 
-        {/* El siguiente, si lo hay, en formato reducido. */}
-        {resto.map((e) => (
-          <article key={e.id} className={s.secundario}>
-            <span className={s.secundarioFecha}>
-              <span className={s.secundarioDia}>
-                {new Date(e.empiezaEn).toLocaleDateString("es-419", { day: "numeric" })}
-              </span>
-              <span className={s.secundarioMes}>
-                {new Date(e.empiezaEn).toLocaleDateString("es-419", { month: "short" })}
-              </span>
-            </span>
-            <span className={s.secundarioTextos}>
-              <span className={s.secundarioTitulo}>{e.titulo}</span>
-              <span className={s.secundarioMeta}>
-                {hora(e.empiezaEn)} · {e.online ? "En línea" : e.donde}
-              </span>
-            </span>
-          </article>
-        ))}
+                <div className={s.pie}>
+                  {entrarYa ? (
+                    <a
+                      href={e.enlace as string}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={s.botonEntrar}
+                    >
+                      Entrar a la transmisión
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      className={confirmado ? s.botonConfirmado : s.boton}
+                      onClick={() => responder(e)}
+                      disabled={guardando === e.id}
+                      aria-pressed={confirmado}
+                    >
+                      {confirmado ? <><Check size={13} aria-hidden /> Asistirás</> : <><Clock size={13} aria-hidden /> Confirmar asistencia</>}
+                    </button>
+                  )}
+
+                  {/* El contador solo cuando hay alguien. Un "0 asistirán"
+                      espanta más de lo que convoca. */}
+                  {e.confirmados > 0 && (
+                    <span className={s.confirmados}>
+                      {e.confirmados === 1 ? "1 confirmada" : `${e.confirmados} confirmadas`}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </article>
+          )
+        })}
       </div>
     </section>
   )

@@ -2,8 +2,13 @@
 //
 //   GET /api/red/proximo
 //
-// Devuelve como mucho DOS: el siguiente y el de después. La portada no es un
-// calendario; es un anuncio. Quien quiera la lista entera va a La Red.
+// Devuelve como mucho TRES. La portada no es un calendario; es un anuncio, y
+// quien quiera la lista entera va a La Red. Eran dos cuando esto se dibujaba
+// como un cartel grande más una línea debajo; ahora son tres tarjetas iguales
+// en fila, y con dos la fila quedaba coja.
+//
+// Devuelve también si quien mira ya confirmó, para que el botón de la tarjeta
+// diga la verdad en vez de ofrecer apuntarse a quien ya está apuntado.
 //
 // Devuelve `{ encuentros: [] }` cuando no hay ninguno. La portada entonces no
 // pinta la sección: mejor ausente que vacía, sobre todo ahora que la
@@ -43,7 +48,7 @@ export async function GET() {
     .eq("estado", "publicado")
     .gte("starts_at", ahora)
     .order("starts_at", { ascending: true })
-    .limit(2)
+    .limit(3)
 
   if (error) {
     // La columna `modalidad` puede no existir todavía si no se ha corrido la
@@ -59,12 +64,16 @@ export async function GET() {
   const ids = filas.map((f) => f.id)
   const { data: participantes } = await supabase
     .from("network_meeting_participants")
-    .select("meeting_id")
+    .select("meeting_id, user_id, estado")
     .in("meeting_id", ids)
 
   const conteo = new Map<number, number>()
+  // Lo de quien mira, de la misma consulta: pedir aparte su propia fila sería
+  // un viaje más al servidor para un dato que ya viene aquí.
+  const mia = new Map<number, string>()
   for (const p of participantes ?? []) {
     conteo.set(p.meeting_id, (conteo.get(p.meeting_id) ?? 0) + 1)
+    if (p.user_id === user.id && p.estado) mia.set(p.meeting_id, p.estado)
   }
 
   return NextResponse.json({
@@ -88,6 +97,7 @@ export async function GET() {
           : [c?.name, c?.admin1].filter(Boolean).join(", ") || f.lugar || "",
         cupo: f.cupo,
         confirmados: conteo.get(f.id) ?? 0,
+        miAsistencia: mia.get(f.id) ?? null,
       }
     }),
   })

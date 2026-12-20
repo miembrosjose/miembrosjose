@@ -42,6 +42,10 @@ const PulsoSemana = dynamic(() => import("./PulsoSemana").then((m) => m.PulsoSem
 // decide sola si hay algo que enseñar.
 const Novedades = dynamic(() => import("./Novedades").then((m) => m.Novedades), { ssr: false })
 const ProximoEncuentro = dynamic(() => import("./ProximoEncuentro").then((m) => m.ProximoEncuentro), { ssr: false })
+// Las tres últimas grabaciones en la portada. Igual que el resto de esta
+// lista: sin servidor. Lee de la red al montar y decide sola si hay algo que
+// enseñar, así que dibujarla en el Worker sería gastar CPU para nada.
+const UltimasGrabaciones = dynamic(() => import("./UltimasGrabaciones").then((m) => m.UltimasGrabaciones), { ssr: false })
 import { getIntegrationPortal } from "../_lib/portals-data"
 import { setForumTarget } from "../_lib/forum-nav"
 import { OPEN_JOURNAL_EVENT } from "../_lib/journal-registry"
@@ -692,33 +696,36 @@ function ViewInicio({
       {/* MIEMBROS ONLINE — widget realtime (Supabase Presence) */}
       <OnlineMembers />
 
-      {/* PULSO 144 y PRÓXIMO ENCUENTRO — lo que cambia cada semana y lo que
-          viene en vivo. Van juntos en UNA sección: dos <section> seguidas
-          sumaban dos rellenos completos y en el móvil dejaban las temporadas
-          a casi dos pantallas de distancia. */}
-      <section className={`${styles.section} ${styles.arriba}`}>
-        <div className={styles.avisosArriba}>
-          {/* Avisos en el móvil. Se dibuja sola cuando sirve de algo y
-              desaparece en cuanto el servidor confirma la suscripción, sin
-              recargar nada. Va la primera porque es lo único de aquí que
-              deja de verse para siempre en cuanto se atiende. */}
-          <TarjetaNotificaciones />
-          {/* LA RED — el aviso de que todavía no estás en el mapa. Se dibuja
-              sola solo si falta algo, y desaparece para siempre en cuanto se
-              pone. A quien eligió no aparecer no se le enseña nunca. */}
-          <TarjetaUbicacion />
-          {/* ── ARRIBA, SOLO LO QUE CADUCA ───────────────────────────────
-              Una reunión que fue ayer no sirve de nada; una pregunta de la
-              semana aguanta hasta el domingo. Lo que tiene hora va donde se
-              mira primero, y lo demás baja.
+      {/* ── ARRIBA DEL TODO, SOLO LO QUE DESAPARECE AL ATENDERLO ─────────
+          Dos avisos que se borran para siempre en cuanto la persona hace lo
+          que piden. No son contenido: son una tarea pendiente, y por eso van
+          antes que nada y ocupan poco.
 
-              Cuando no hay ninguna novedad esto no dibuja nada —ni un hueco—
-              y la pantalla empieza por donde empezaba antes. */}
-          <Novedades />
-          {/* A la pestaña de encuentros, no al Pulso: quien pulsa "Ver
-              todos" bajo un anuncio de encuentros quiere los encuentros. */}
-          <ProximoEncuentro onVerTodos={() => setView("red", null, { redTab: "encuentros" })} />
-        </div>
+          Si ninguno de los dos tiene algo que decir —que es el caso de casi
+          todo el mundo— esto no dibuja ni un hueco. */}
+      {/* Las tarjetas cuelgan DIRECTAMENTE de la sección, sin un <div> que
+          las envuelva. Ese div era lo que impedía borrar la sección cuando no
+          hay nada: una caja vacía sigue siendo un hijo, y la regla que
+          esconde las secciones vacías mira si hay hijos. */}
+      <section className={`${styles.section} ${styles.arriba} ${styles.avisosArriba} ${styles.seccionSiHay}`}>
+        {/* Los avisos en el móvil. Desaparece en cuanto el servidor
+            confirma la suscripción, sin recargar nada. */}
+        <TarjetaNotificaciones />
+        {/* LA RED — el aviso de que todavía no estás en el mapa. A quien
+            eligió no aparecer no se le enseña nunca. */}
+        <TarjetaUbicacion />
+      </section>
+
+      {/* ── LO QUE TIENE HORA, LO PRIMERO ────────────────────────────────
+          Una reunión que fue ayer no sirve de nada. Por eso los encuentros
+          van pegados al cartel y no enterrados en una pestaña: quien no los
+          ve aquí se entera cuando ya pasaron.
+
+          El Pulso estaba también en este bloque y ha bajado a «Comunidad»:
+          una pregunta de la semana aguanta hasta el domingo y no necesita el
+          primer golpe de vista. */}
+      <section className={`${styles.section} ${styles.seccionSiHay}`}>
+        <ProximoEncuentro onVerTodos={() => setView("red", null, { redTab: "encuentros" })} />
       </section>
 
       {/* MI BIBLIOTECA — Temporadas + camino iniciático (portales intercalados) */}
@@ -784,14 +791,42 @@ function ViewInicio({
         </section>
       )}
 
-      {/* ── EL PULSO, ENTRE LAS TEMPORADAS Y LOS RECURSOS ─────────────────
-          Estaba arriba, compitiendo con las novedades por el mismo golpe de
-          vista. Aquí abajo cae en una pausa: se acaba de recorrer el camino
-          iniciático y todavía no ha empezado la tienda, que es exactamente el
-          momento en que una pregunta sobre la propia semana se lee en vez de
-          esquivarse. */}
-      <section className={styles.section}>
-        <PulsoSemana compacto onIrALaRed={() => setView("red")} />
+      {/* ── COMUNIDAD: EL PULSO Y LAS NOVEDADES, JUNTOS ───────────────────
+          Estaban separados y los dos peleaban por el mismo golpe de vista: el
+          Pulso suelto entre las temporadas y la tienda, las Novedades arriba
+          del todo junto a los avisos que caducan.
+
+          Son la misma cosa —lo que está pasando entre la gente— y leerlos
+          juntos cuesta menos que tropezárselos por separado. Caen además en
+          una pausa: se acaba de recorrer el camino iniciático y todavía no ha
+          empezado la tienda, que es cuando una pregunta sobre la propia
+          semana se lee en vez de esquivarse.
+
+          Los dos deciden solos si se dibujan. Si ninguno tiene nada, el
+          título «Comunidad» no se queda encabezando el vacío. */}
+      <section className={`${styles.section} ${styles.seccionComunidad}`}>
+        <header className={styles.sectionHeader}>
+          <div>
+            <h2 className={styles.sectionTitle}>
+              <span className={styles.sectionDivider} />
+              <span className={styles.sectionTitleAccent}>Comunidad</span>
+            </h2>
+          </div>
+        </header>
+        <div className={styles.comunidad}>
+          {/* El Pulso va primero y ocupa más: una pregunta abierta pide
+              responder, y las novedades solo informan. */}
+          <PulsoSemana compacto onIrALaRed={() => setView("red")} />
+          <Novedades />
+        </div>
+      </section>
+
+      {/* ── LO ÚLTIMO QUE SE GRABÓ ────────────────────────────────────────
+          El archivo entero sigue en La Red; esto son las tres últimas. Una
+          grabación vale sobre todo los días siguientes a la reunión, que es
+          cuando quien no pudo ir se acuerda de que la hubo. */}
+      <section className={`${styles.section} ${styles.seccionSiHay}`}>
+        <UltimasGrabaciones onVerTodas={() => setView("red", null, { redTab: "encuentros" })} />
       </section>
 
       {/* BIBLIOTECA — productos categoría "biblioteca" */}
@@ -859,19 +894,20 @@ function ViewInicio({
             </button>
           )}
         </header>
-        <TiendaCarousel category="libreria" />
+        {/* Tumbadas: aquí hay guías y textos, no herramientas. De un texto
+            decide el título y de qué va, no la portada. */}
+        <TiendaCarousel category="libreria" variant="libreria" />
       </section>
 
       {/* TIENDA — sección aparte, estilo dorado (diferenciado de Biblioteca) */}
       <section id="tienda" className={styles.section}>
-        <header className={styles.sectionHeader}>
-          <div>
-            <p className={styles.sectionKicker} style={{ color: "#c9a86b" }}>Adquiere</p>
-            <h2 className={styles.sectionTitle}>
-              <span className={styles.sectionDivider} style={{ background: "#d9b866" }} />
-              Tienda
-            </h2>
-          </div>
+        <header className={styles.cabeceraTienda}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" width="22" height="22" aria-hidden="true">
+            <circle cx="9.5" cy="20" r="1.4" />
+            <circle cx="18" cy="20" r="1.4" />
+            <path d="M2 3h2.5l2.4 11.4a2 2 0 0 0 2 1.6h8.6a2 2 0 0 0 2-1.6L21 7H5.2" />
+          </svg>
+          <h2 className={styles.tituloTienda}>Tienda</h2>
           {isAdmin && (
             <button
               type="button"

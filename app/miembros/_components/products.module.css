@@ -29,6 +29,53 @@
 .gridCompacto .footer { font-size: 0.68rem; }
 .gridCompacto .access { font-size: 0.55rem; letter-spacing: 0.14em; padding: 0.28rem 0.5rem; }
 
+/* ── Rejilla ancha ────────────────────────────────────────────────────────
+   Solo para la «Biblioteca» (la categoría que en el código se llama
+   `libreria`). Ahí no hay módulos ni herramientas: hay guías y textos, y de
+   un texto lo que decide si lo abres es el título y de qué va, no la
+   portada.
+
+   Con la tarjeta de pie la imagen se comía tres cuartos del alto y la
+   descripción salía en letra de 0.75rem debajo, donde no la leía nadie.
+   Tumbada, la imagen sitúa y el texto manda. Dos por fila en escritorio.
+
+   NO se vuelve carrusel en el móvil, al revés que las otras dos rejillas:
+   son dos o tres fichas y leerlas de arriba abajo es más natural que
+   arrastrarlas de lado. */
+.gridAncho {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 1.25rem;
+}
+
+.cardAncha { flex-direction: row; }
+
+.cardAncha .thumb {
+  /* Sin `aspect-ratio`: aquí el alto lo marca el texto de al lado, y una
+     proporción fija dejaba la tarjeta con un pico de imagen sobrante. */
+  aspect-ratio: auto;
+  width: clamp(110px, 32%, 215px);
+  flex-shrink: 0;
+  min-height: 168px;
+}
+
+/* El velo de la miniatura funde hacia ABAJO en la tarjeta de pie, porque el
+   texto va debajo. Aquí el texto va al lado: funde hacia la derecha. */
+.cardAncha .thumb::after {
+  background: linear-gradient(90deg, transparent 52%, rgba(10, 10, 24, 0.9) 100%);
+}
+
+.cardAncha .body {
+  padding: 1.25rem 1.4rem;
+  justify-content: center;
+}
+
+/* La línea divisoria separaba la miniatura del texto cuando uno estaba
+   encima del otro. Tumbados ya los separa el propio canto de la imagen. */
+.cardAncha .body::before { display: none; }
+
+.cardAncha .name { font-size: 1.05rem; }
+
 /* Mobile: vira carrossel horizontal estilo Netflix.
  * Cards um ao lado do outro com scroll horizontal + scroll-snap.
  * Padding/margin negativos pra alinhar com edge da tela mas não cortar
