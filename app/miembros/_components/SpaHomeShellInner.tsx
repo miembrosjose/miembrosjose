@@ -725,7 +725,7 @@ function ViewInicio({
           una pregunta de la semana aguanta hasta el domingo y no necesita el
           primer golpe de vista. */}
       <section className={`${styles.section} ${styles.seccionSiHay}`}>
-        <ProximoEncuentro onVerTodos={() => setView("red", null, { redTab: "encuentros" })} />
+        <ProximoEncuentro onVerTodos={() => setView("red", null, { redTab: "calendario" })} />
       </section>
 
       {/* MI BIBLIOTECA — Temporadas + camino iniciático (portales intercalados) */}
@@ -826,7 +826,7 @@ function ViewInicio({
           grabación vale sobre todo los días siguientes a la reunión, que es
           cuando quien no pudo ir se acuerda de que la hubo. */}
       <section className={`${styles.section} ${styles.seccionSiHay}`}>
-        <UltimasGrabaciones onVerTodas={() => setView("red", null, { redTab: "encuentros" })} />
+        <UltimasGrabaciones onVerTodas={() => setView("red", null, { redTab: "grabaciones" })} />
       </section>
 
       {/* BIBLIOTECA — productos categoría "biblioteca" */}

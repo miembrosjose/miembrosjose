@@ -18,7 +18,7 @@ import dynamic from "next/dynamic"
 import { getAchievementById, getAura, ORDEN_AURAS } from "@/lib/achievements"
 import { getAchievementSvg } from "@/lib/achievement-svg"
 import { Avatar } from "./Avatar"
-import { useView } from "../_lib/view-context"
+import { useView, type RedTab } from "../_lib/view-context"
 import { irAlTope } from "../_lib/ir-al-tope"
 import type { PaisPunto, CiudadPunto, MiembroPunto } from "./MapaRed"
 
@@ -49,6 +49,29 @@ const EncuentrosRed = dynamic(() => import("./EncuentrosRed").then((m) => m.Encu
   loading: () => <p style={{ color: "#8b90b4", fontSize: "0.8rem", padding: "2rem 0" }}>Cargando el calendario…</p>,
 })
 import styles from "./view-red.module.css"
+
+type PestanaRed = "pulso" | "foro" | "lista" | "mapa" | "encuentros"
+type SolapaEncuentros = "calendario" | "grabaciones"
+
+/**
+ * De lo que se pide desde fuera a lo que se pinta aquí dentro.
+ *
+ * «calendario» y «grabaciones» son las dos solapas de la MISMA pestaña, así
+ * que las dos devuelven `encuentros` y se diferencian en `solapa`. Sin esto,
+ * «Ver grabaciones» de la portada abría la pestaña y se quedaba en el
+ * calendario, que es justo lo que ese botón promete no hacer.
+ *
+ * `solapa: null` significa «no se ha pedido ninguna»: la que haya puesta se
+ * respeta en vez de devolverla a la de por defecto.
+ */
+function pestanaYSolapa(t: RedTab | undefined): {
+  pestana: PestanaRed
+  solapa: SolapaEncuentros | null
+} {
+  if (t === "calendario") return { pestana: "encuentros", solapa: "calendario" }
+  if (t === "grabaciones") return { pestana: "encuentros", solapa: "grabaciones" }
+  return { pestana: t ?? "pulso", solapa: null }
+}
 
 type Miembro = {
   id: string
@@ -140,9 +163,7 @@ export function ViewRed() {
   // ni el servidor— y se restaura al montar.
   // Siempre Pulso al entrar. Es lo primero que hay que ver, y recordar la
   // última pestaña hacía que cada persona entrara a un sitio distinto.
-  const [tab, setTabEstado] = useState<"pulso" | "foro" | "lista" | "mapa" | "encuentros">(
-    params.redTab ?? "pulso",
-  )
+  const [tab, setTabEstado] = useState<PestanaRed>(() => pestanaYSolapa(params.redTab).pestana)
 
   // Cambiar de pestaña es cambiar de pantalla: lo de antes ya no está debajo.
   // Sin esto, quien venía del final del mapa aterrizaba en mitad del foro y
@@ -150,10 +171,12 @@ export function ViewRed() {
   const tabRef = useRef(tab)
   // Dentro de Encuentros: lo que viene o lo que ya pasó. Arranca en el
   // calendario porque un encuentro al que todavía se puede ir importa más que
-  // uno que ya ocurrió.
-  const [subEncuentros, setSubEncuentros] = useState<"calendario" | "grabaciones">("calendario")
+  // uno que ya ocurrió — salvo que quien llega haya pedido las grabaciones.
+  const [subEncuentros, setSubEncuentros] = useState<SolapaEncuentros>(
+    () => pestanaYSolapa(params.redTab).solapa ?? "calendario",
+  )
 
-  const setTab = useCallback((t: "pulso" | "foro" | "lista" | "mapa" | "encuentros") => {
+  const setTab = useCallback((t: PestanaRed) => {
     if (tabRef.current !== t) irAlTope()
     tabRef.current = t
     setTabEstado(t)
@@ -162,7 +185,12 @@ export function ViewRed() {
   // Si se vuelve a entrar pidiendo otra pestaña sin que el componente llegue a
   // desmontarse, el valor inicial de arriba ya no se vuelve a evaluar.
   useEffect(() => {
-    if (params.redTab) setTab(params.redTab)
+    if (!params.redTab) return
+    const { pestana, solapa } = pestanaYSolapa(params.redTab)
+    setTab(pestana)
+    // Solo si se pidió una solapa concreta. Quien escribió «encuentros» a
+    // secas no está opinando sobre cuál, y cambiársela sería inventar.
+    if (solapa) setSubEncuentros(solapa)
   }, [params.redTab])
   const [emblema, setEmblema] = useState(() => leerMemoria().emblema)
 

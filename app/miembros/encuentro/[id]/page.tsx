@@ -210,8 +210,11 @@ export default async function PaginaEncuentro({
             que el SPA lea el hash y abra la pestaña de Encuentros. El
             proveedor de vistas vive en el layout y no se resincroniza con
             pushState — misma razón que en la lectura de Transmisiones. */}
-        <a href="/miembros/red#encuentros" className={styles.volver}>
-          ← Volver a los Encuentros
+        {/* #grabaciones y no #encuentros: se vuelve a la lista de la que se
+            salió. Con «encuentros» a secas se cae en el calendario, que es
+            otra cosa — y al volver de ver una grabación, la equivocada. */}
+        <a href="/miembros/red#grabaciones" className={styles.volver}>
+          ← Volver a las grabaciones
         </a>
 
         {g.estado !== "publicado" && (

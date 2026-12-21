@@ -41,7 +41,17 @@ const VALID_VIEWS: ViewKey[] = [
 // es feo, y menos feo que migrar la categoría de todos los productos.
 export type Anchor = "cursos" | "biblioteca" | "libreria" | "tienda" | "servicios" | null
 
-export type RedTab = "pulso" | "foro" | "lista" | "mapa" | "encuentros"
+// «encuentros» es UNA pestaña con DOS solapas dentro, y desde fuera hace falta
+// poder pedir una u otra: «Ver todos» del anuncio de la portada quiere el
+// calendario, y «Ver grabaciones» quiere las grabaciones. Con un solo nombre,
+// los dos botones caían en la que estuviera por defecto —el calendario— y el
+// segundo mentía.
+//
+// «encuentros» a secas se queda por compatibilidad: hay enlaces repartidos,
+// algunos por Telegram, y deben seguir llevando a algún sitio sensato.
+export type RedTab =
+  | "pulso" | "foro" | "lista" | "mapa"
+  | "encuentros" | "calendario" | "grabaciones"
 
 export type ViewParams = {
   userId?: string
@@ -116,7 +126,8 @@ function parsePath(pathname: string, hash: string): ParseResult {
   // compartirlo. Nunca falla para quien lo escribe.
   if (path === "/miembros/red") {
     const pestana = hash.replace(/^#/, "").toLowerCase()
-    if ((["pulso", "foro", "lista", "mapa", "encuentros"] as string[]).includes(pestana)) {
+    const PESTANAS = ["pulso", "foro", "lista", "mapa", "encuentros", "calendario", "grabaciones"]
+    if (PESTANAS.includes(pestana)) {
       return { view: "red", anchor: null, params: { redTab: pestana as RedTab } }
     }
     return { view: "red", anchor: null, params: {} }
