@@ -1,9 +1,6 @@
-/* Botón «Añadir a mi calendario» y su menú. */
-
-.caja {
-  position: relative;
-  display: inline-block;
-}
+/* Botón «Añadir a mi calendario».
+   Es un enlace al .ics, no un desplegable: ya no hay menú que colocar ni que
+   recortar. Ver la cabecera de AgregarACalendario.tsx. */
 
 .boton {
   display: inline-flex;
@@ -17,6 +14,7 @@
   font-family: var(--font-body);
   font-size: 0.8rem;
   letter-spacing: 0.01em;
+  text-decoration: none;
   cursor: pointer;
   transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
 }
@@ -33,57 +31,8 @@
   font-size: 0.72rem;
 }
 
-/* El menú se dibuja en <body>, no dentro del botón: las tarjetas que lo llevan
-   recortan con overflow:hidden y lo partían por la mitad. Por eso es `fixed` y
-   el componente le pasa top/left medidos desde el botón.
-
-   El z-index tiene que ganarle a todo lo que haya en la página (lo más alto
-   del contenido normal es 700) y quedarse por debajo de los diálogos, que
-   empiezan en 1000. Por eso 900. */
-.menu {
-  position: fixed;
-  z-index: 900;
-  min-width: 15rem;
-  max-width: calc(100vw - 1.5rem);
-  display: flex;
-  flex-direction: column;
-  padding: 0.3rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--bg-elevated);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
-}
-
-.opcion {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-  padding: 0.55rem 0.7rem;
-  border-radius: var(--radius-md);
-  color: var(--text-primary);
-  text-decoration: none;
-  transition: background 0.15s ease;
-}
-
-.opcion:hover,
-.opcion:focus-visible {
-  background: rgba(109, 74, 155, 0.2);
-}
-
-.opcionTitulo {
-  font-family: var(--font-body);
-  font-size: 0.85rem;
-}
-
-.opcionPie {
-  font-size: 0.72rem;
-  color: var(--text-muted);
-  line-height: 1.35;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .boton,
-  .opcion {
+  .boton {
     transition: none;
   }
 }

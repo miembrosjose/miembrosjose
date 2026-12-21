@@ -10,11 +10,15 @@
 //      ni sabe de qué servicio es cada quien. Es lo que usamos por defecto.
 //
 //   2. UN ENLACE AL SERVICIO. Google y Outlook aceptan una URL con los datos
-//      del evento dentro; abre su web con el formulario ya relleno. Es un clic
-//      menos para quien use ese servicio en el ordenador, pero solo funciona
-//      con ese servicio.
+//      del evento dentro; abre su web con el formulario ya relleno. Solo sirve
+//      para ese servicio.
 //
-// Damos las dos. El .ics manda porque funciona siempre.
+// Damos SOLO el .ics. Hubo un menú con los tres caminos y se quitó: era
+// preguntarle a la persona de qué marca es su calendario justo cuando lo
+// único que quería era apuntarse una fecha. El .ics no pregunta nada porque
+// no lo decidimos nosotros: lo abre el calendario que el aparato ya tenga
+// puesto. Los constructores de enlaces de Google y Outlook se borraron con
+// el menú; están en el historial si alguna vez hacen falta.
 //
 // LO QUE ESTO NO ES: no es una suscripción. Si el encuentro cambia de hora
 // después, el calendario de quien ya lo añadió NO se entera solo. Para eso
@@ -159,37 +163,6 @@ export function nombreArchivoIcs(titulo: string, id: number | string): string {
 }
 
 /** Un clic para quien use Google Calendar. Abre su web con todo relleno. */
-export function urlGoogleCalendar(ev: EventoCalendario): string {
-  const detalles = [ev.descripcion?.trim(), ev.url ? `Enlace: ${ev.url}` : null]
-    .filter(Boolean)
-    .join("\n\n")
-  const p = new URLSearchParams({
-    action: "TEMPLATE",
-    text: ev.cancelado ? `CANCELADO — ${ev.titulo}` : ev.titulo,
-    dates: `${utc(ev.inicio)}/${utc(ev.fin)}`,
-  })
-  if (detalles) p.set("details", detalles)
-  if (ev.lugar) p.set("location", ev.lugar)
-  return `https://calendar.google.com/calendar/render?${p.toString()}`
-}
-
-/** Lo mismo para Outlook / Hotmail. */
-export function urlOutlook(ev: EventoCalendario): string {
-  const cuerpo = [ev.descripcion?.trim(), ev.url ? `Enlace: ${ev.url}` : null]
-    .filter(Boolean)
-    .join("\n\n")
-  const p = new URLSearchParams({
-    path: "/calendar/action/compose",
-    rru: "addevent",
-    subject: ev.cancelado ? `CANCELADO — ${ev.titulo}` : ev.titulo,
-    startdt: ev.inicio.toISOString(),
-    enddt: ev.fin.toISOString(),
-  })
-  if (cuerpo) p.set("body", cuerpo)
-  if (ev.lugar) p.set("location", ev.lugar)
-  return `https://outlook.live.com/calendar/0/deeplink/compose?${p.toString()}`
-}
-
 /**
  * Cuándo termina un encuentro al que nadie le puso hora de fin. Una cita de
  * duración cero se pinta como una rayita invisible en el calendario; una hora

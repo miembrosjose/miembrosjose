@@ -19,6 +19,9 @@ import { getSupabaseServer } from "@/lib/supabase/server"
 
 export const dynamic = "force-dynamic"
 
+/** Cuántas caras se piden para la pila de la tarjeta. */
+const CARAS = 5
+
 type Ciudad = { name: string | null; admin1: string | null } | null
 
 type Fila = {
@@ -85,20 +88,47 @@ export async function GET() {
   const filas = (data ?? []) as unknown as Fila[]
   if (filas.length === 0) return NextResponse.json({ encuentros: [] })
 
-  // Cuántos han confirmado en cada uno. Una sola consulta para los dos.
+  // Quién ha confirmado en cada uno. Una sola consulta para los tres.
+  // Por orden de llegada: las caras que se enseñan son las primeras que
+  // dijeron que iban, no las que devuelva la base por azar.
   const ids = filas.map((f) => f.id)
   const { data: participantes } = await supabase
     .from("network_meeting_participants")
-    .select("meeting_id, user_id, estado")
+    .select("meeting_id, user_id, estado, created_at")
     .in("meeting_id", ids)
+    .order("created_at", { ascending: true })
 
   const conteo = new Map<number, number>()
+  const vanIds = new Map<number, string[]>()
   // Lo de quien mira, de la misma consulta: pedir aparte su propia fila sería
   // un viaje más al servidor para un dato que ya viene aquí.
   const mia = new Map<number, string>()
   for (const p of participantes ?? []) {
-    conteo.set(p.meeting_id, (conteo.get(p.meeting_id) ?? 0) + 1)
+    // Solo «voy». Antes se contaba también a quien había dicho «quizás» y la
+    // tarjeta lo llamaba «confirmada», que no es lo mismo.
+    if (p.estado === "voy") {
+      conteo.set(p.meeting_id, (conteo.get(p.meeting_id) ?? 0) + 1)
+      const l = vanIds.get(p.meeting_id) ?? []
+      if (l.length < CARAS) l.push(p.user_id)
+      vanIds.set(p.meeting_id, l)
+    }
     if (p.user_id === user.id && p.estado) mia.set(p.meeting_id, p.estado)
+  }
+
+  // Las caras de quienes van, para la pila de la tarjeta. Una consulta para
+  // todas: el resto de la lista se pide solo si alguien abre el detalle.
+  const aBuscar = [...new Set([...vanIds.values()].flat())]
+  const caras = new Map<string, { nombre: string; avatar: string | null }>()
+  if (aBuscar.length > 0) {
+    const { data: dir } = await supabase
+      .from("member_location")
+      .select("user_id, display_name, avatar_url")
+      .in("user_id", aBuscar)
+    for (const d of (dir ?? []) as Array<{
+      user_id: string; display_name: string | null; avatar_url: string | null
+    }>) {
+      caras.set(d.user_id, { nombre: d.display_name || "Miembro", avatar: d.avatar_url || null })
+    }
   }
 
   return NextResponse.json({
@@ -125,6 +155,13 @@ export async function GET() {
         portada: f.portada ?? null,
         anfitrion: f.anfitrion ?? null,
         confirmados: conteo.get(f.id) ?? 0,
+        // Las primeras caras, para la pila. El nombre va porque es el
+        // alt de la imagen y el título al pasar por encima.
+        caras: (vanIds.get(f.id) ?? []).map((id) => ({
+          id,
+          nombre: caras.get(id)?.nombre ?? "Miembro",
+          avatar: caras.get(id)?.avatar ?? null,
+        })),
         miAsistencia: mia.get(f.id) ?? null,
       }
     }),

@@ -1,0 +1,250 @@
+/* El detalle de un encuentro, dentro del Modal de siempre.
+   El título y la X los pone el Modal; aquí empieza por el banner. */
+
+/* El banner sale del relleno del cuerpo (1.25rem 1.5rem) para pegarse a los
+   bordes. Los números están atados a mano a los del modal: si allí cambia el
+   relleno, aquí hay que seguirlo. */
+.banner {
+  display: block;
+  width: calc(100% + 3rem);
+  margin: -1.25rem -1.5rem 1.1rem;
+  aspect-ratio: 16 / 7;
+  object-fit: cover;
+  background: #0b0713;
+}
+
+/* ── Los datos duros ─────────────────────────────────────────────────────── */
+.datos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+}
+
+.anfitrion,
+.dato {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+/* Con quién es, destacado: en un círculo o una meditación, el nombre de quien
+   lo sostiene es la mitad de la decisión. */
+.anfitrion {
+  color: var(--gold-soft, #e6cf95);
+}
+
+.dato {
+  color: var(--text-secondary);
+}
+
+.dato svg,
+.anfitrion svg {
+  flex-shrink: 0;
+  opacity: 0.8;
+}
+
+/* ── La descripción entera ───────────────────────────────────────────────── */
+/* Sin recortar. Es la razón de que esto exista: en la tarjeta solo cabían dos
+   líneas. `pre-line` respeta los saltos que escribió quien lo convocó. */
+.descripcion {
+  margin: 0 0 1.25rem;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  line-height: 1.65;
+  color: var(--text-primary);
+  white-space: pre-line;
+}
+
+/* ── Lo que se puede hacer ───────────────────────────────────────────────── */
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+}
+
+.entrar,
+.confirmar,
+.confirmado {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.6rem 1rem;
+  border-radius: var(--radius-md);
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+/* Entrar manda sobre todo lo demás cuando hay sala: es lo que la persona vino
+   a buscar. Es el único relleno sólido de la pantalla. */
+.entrar {
+  border: 1px solid transparent;
+  background: var(--accent-red, #6d4a9b);
+  color: #fff;
+  font-weight: 500;
+}
+
+.entrar:hover,
+.entrar:focus-visible {
+  background: #7d59ab;
+}
+
+.confirmar {
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.confirmar:hover,
+.confirmar:focus-visible {
+  border-color: var(--accent-red);
+  color: var(--text-primary);
+}
+
+.confirmado {
+  border: 1px solid rgba(217, 184, 102, 0.45);
+  background: rgba(217, 184, 102, 0.1);
+  color: var(--gold-soft, #e6cf95);
+}
+
+.confirmar:disabled,
+.confirmado:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Cuándo abre la sala. Va debajo del botón de entrar porque responde a la
+   pregunta que ese botón provoca: «¿y si entro ahora?». */
+.cuandoAbre {
+  margin: 0.6rem 0 0;
+  font-family: var(--font-body);
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+/* ── Quién va ────────────────────────────────────────────────────────────── */
+.quienVa {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.quienVaTitulo {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.quizasTitulo {
+  margin: 1rem 0 0.6rem;
+  font-family: var(--font-body);
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.persona {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.4rem 0.5rem;
+  border-radius: var(--radius-md);
+  transition: background 0.15s ease;
+}
+
+.persona:hover {
+  background: rgba(109, 74, 155, 0.12);
+}
+
+.retrato {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: rgba(109, 74, 155, 0.35);
+  border: 1px solid var(--border-subtle);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  color: var(--text-primary);
+}
+
+.nombre {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-body);
+  font-size: 0.88rem;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tu {
+  font-style: normal;
+  color: var(--text-muted);
+}
+
+.escribir {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--text-muted);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.escribir:hover,
+.escribir:focus-visible {
+  background: rgba(109, 74, 155, 0.3);
+  color: var(--text-primary);
+}
+
+.cargando,
+.nadie {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.gira {
+  animation: gira 1s linear infinite;
+}
+
+@keyframes gira {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gira { animation: none; }
+  .entrar, .confirmar, .confirmado, .persona, .escribir { transition: none; }
+}

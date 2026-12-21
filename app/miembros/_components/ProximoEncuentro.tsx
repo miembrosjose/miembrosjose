@@ -2,9 +2,9 @@
 
 // PRÓXIMOS ENCUENTROS — el anuncio de la portada.
 //
-// Lo que viene en vivo: meditaciones globales, transmisiones, encuentros de
-// ciudad. Va en la portada porque es lo que tiene fecha: si está enterrado en
-// una pestaña, la gente se entera cuando ya pasó.
+// Lo que viene en vivo: meditaciones globales, transmisiones, círculos. Va en
+// la portada porque es lo que tiene fecha: si está enterrado en una pestaña,
+// la gente se entera cuando ya pasó.
 //
 // ── POR QUÉ TRES TARJETAS IGUALES Y NO UN CARTEL ──────────────────────────
 // Antes el primero ocupaba el ancho entero como un cartel y el segundo caía
@@ -16,33 +16,33 @@
 // comparan de un vistazo —que es lo que uno hace con unas fechas— y en el
 // teléfono se apilan sin que ninguna pese más que las otras.
 //
+// ── LA TARJETA SE ABRE ────────────────────────────────────────────────────
+// En una tarjeta de este tamaño no cabe la descripción, ni el enlace de la
+// sala, ni quién va. Durante un tiempo eso significó que no existían: lo
+// único que se podía hacer era confirmar asistencia a ciegas. Ahora el
+// anuncio es un botón y lo demás está dentro (DetalleEncuentro.tsx).
+//
+// Se abre al pulsar el anuncio —imagen, título, fecha—, no la tarjeta entera:
+// los botones del pie siguen siendo suyos. Un <button> que envuelve solo lo
+// que no es interactivo evita anidar controles y deja el teclado funcionando
+// sin trucos.
+//
+// ── CARAS EN VEZ DE UN NÚMERO ─────────────────────────────────────────────
+// Decía «1 confirmada». Un número no convoca: no se sabe si son de la casa o
+// desconocidas. Las caras sí, y al pulsarlas sale la lista entera. Vienen con
+// el anuncio (las cinco primeras) para no pedir tres listas al cargar.
+//
 // ── SIGUE SIN DIBUJARSE CUANDO NO HAY NADA ────────────────────────────────
 // Sin encuentros, la sección NO aparece. Una rejilla vacía dice que aquí no
-// pasa nada, y eso es peor que no decir nada. El número de confirmados solo
-// sale a partir de uno: "0 asistirán" espanta.
+// pasa nada, y eso es peor que no decir nada.
 
 import { useCallback, useEffect, useState } from "react"
 import { CalendarDays, Check, Clock, MapPin, Radio, Video, UserRound } from "lucide-react"
 import { AgregarACalendario } from "./AgregarACalendario"
+import { DetalleEncuentro, type EncuentroDetalle } from "./DetalleEncuentro"
 import s from "./proximo-encuentro.module.css"
 
-type Encuentro = {
-  id: number
-  titulo: string
-  descripcion: string
-  empiezaEn: string
-  terminaEn: string | null
-  online: boolean
-  enlace: string | null
-  donde: string
-  /** La imagen que lo anuncia. Null = se dibuja el degradado de abajo. */
-  portada: string | null
-  /** Quién lo sostiene. */
-  anfitrion: string | null
-  cupo: number | null
-  confirmados: number
-  miAsistencia: string | null
-}
+type Encuentro = EncuentroDetalle
 
 /** Fecha en palabras, con el día de la semana: ancla mejor que una cifra. */
 function fecha(iso: string): string {
@@ -76,7 +76,8 @@ function cuantoFalta(iso: string): string | null {
 /**
  * ¿Toca ya entrar? Quince minutos antes de la hora el enlace deja de ser un
  * dato y pasa a ser la acción: a esa altura nadie quiere confirmar que va,
- * quiere entrar.
+ * quiere entrar. Dentro del detalle el enlace se enseña siempre; aquí no,
+ * porque el sitio es poco y confirmar es lo que toca.
  */
 function esLaHora(iso: string): boolean {
   const falta = new Date(iso).getTime() - Date.now()
@@ -84,13 +85,11 @@ function esLaHora(iso: string): boolean {
 }
 
 /**
- * La ilustración de cada tarjeta.
+ * La ilustración de cada tarjeta cuando no tiene portada subida.
  *
- * Los encuentros no guardan portada —no hay columna para ello y no se va a
- * inventar una migración solo por esto—, así que se dibuja. Va por el id y no
- * por la posición en la lista: si se dibujara por posición, cada vez que pasa
- * un encuentro todas las demás tarjetas cambiarían de color de golpe, y la
- * página se sentiría inestable sin motivo.
+ * Va por el id y no por la posición en la lista: si se dibujara por posición,
+ * cada vez que pasa un encuentro todas las demás tarjetas cambiarían de color
+ * de golpe, y la página se sentiría inestable sin motivo.
  */
 const FONDOS = [
   "radial-gradient(52% 78% at 50% 108%, rgba(96,160,214,0.75), transparent 62%), radial-gradient(40% 60% at 22% 20%, rgba(109,74,155,0.5), transparent 64%), #070718",
@@ -101,6 +100,7 @@ const FONDOS = [
 export function ProximoEncuentro({ onVerTodos }: { onVerTodos?: () => void }) {
   const [lista, setLista] = useState<Encuentro[] | null>(null)
   const [guardando, setGuardando] = useState<number | null>(null)
+  const [abierto, setAbierto] = useState<number | null>(null)
 
   useEffect(() => {
     let vivo = true
@@ -148,6 +148,10 @@ export function ProximoEncuentro({ onVerTodos }: { onVerTodos?: () => void }) {
   // Sin nada que anunciar, la sección no existe.
   if (!lista || lista.length === 0) return null
 
+  // El detalle se saca de la lista por id, no se copia: así confirmar dentro
+  // del detalle se ve al instante también en la tarjeta de debajo.
+  const detalle = lista.find((x) => x.id === abierto) ?? null
+
   return (
     <section className={s.bloque}>
       <header className={s.cabecera}>
@@ -160,19 +164,10 @@ export function ProximoEncuentro({ onVerTodos }: { onVerTodos?: () => void }) {
             Próximos encuentros
           </h2>
         </div>
-        {/* ── POR QUÉ NO DICE «VER CALENDARIO» ───────────────────────────
-            Porque todavía no hay calendario al que llevar. La pantalla de
-            convocatorias (EncuentrosRed.tsx) existe y funciona, pero no está
-            montada en ninguna parte: la pestaña «Encuentros» de La Red
-            enseña solo el archivo de grabaciones.
-
-            Un botón que promete un calendario y abre un archivo de vídeos
-            miente, así que dice lo que de verdad hay al otro lado. El día
-            que se monte la convocatoria, aquí se cambia una palabra. */}
         {onVerTodos && (
           <button type="button" className={s.verTodos} onClick={onVerTodos}>
             <CalendarDays size={15} aria-hidden />
-            Ver encuentros
+            Ver el calendario
           </button>
         )}
       </header>
@@ -183,98 +178,147 @@ export function ProximoEncuentro({ onVerTodos }: { onVerTodos?: () => void }) {
           const entrarYa = e.online && e.enlace && esLaHora(e.empiezaEn)
           return (
             <article key={e.id} className={s.tarjeta}>
-              {/* Con banner se enseña el banner; sin él, el degradado de
-                  siempre. El degradado se queda de fondo también cuando hay
-                  imagen: mientras carga, el hueco tiene color en vez de ser un
-                  rectángulo negro. */}
-              <div className={s.arte} style={{ background: FONDOS[e.id % FONDOS.length] }}>
-                {e.portada && (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img src={e.portada} alt="" className={s.banner} />
-                )}
-                <div className={s.etiquetas}>
-                  <span className={e.online ? s.etiquetaOnline : s.etiquetaPresencial}>
-                    {e.online ? <><Video size={11} /> En línea</> : <><MapPin size={11} /> Presencial</>}
-                  </span>
-                  {cuantoFalta(e.empiezaEn) && (
-                    <span className={s.cuenta}>{cuantoFalta(e.empiezaEn)}</span>
+              <button
+                type="button"
+                className={s.abrir}
+                onClick={() => setAbierto(e.id)}
+                aria-label={`Ver los detalles de ${e.titulo}`}
+              >
+                {/* Con banner se enseña el banner; sin él, el degradado de
+                    siempre. El degradado se queda de fondo también cuando hay
+                    imagen: mientras carga, el hueco tiene color en vez de ser
+                    un rectángulo negro. */}
+                <div className={s.arte} style={{ background: FONDOS[e.id % FONDOS.length] }}>
+                  {e.portada && (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img src={e.portada} alt="" className={s.banner} />
                   )}
-                </div>
-              </div>
-
-              <div className={s.cuerpo}>
-                <h3 className={s.tarjetaTitulo}>{e.titulo}</h3>
-
-                {/* Con quién, antes que cuándo: en una tarjeta de anuncio es
-                    lo que decide si se sigue leyendo. */}
-                {e.anfitrion && (
-                  <p className={s.anfitrion}>
-                    <UserRound size={13} aria-hidden />
-                    <span>Con {e.anfitrion}</span>
-                  </p>
-                )}
-
-                <p className={s.dato}>
-                  <CalendarDays size={14} aria-hidden />
-                  <span>{fecha(e.empiezaEn)} · {hora(e.empiezaEn)}</span>
-                </p>
-                {e.donde && (
-                  <p className={s.dato}>
-                    {e.online ? <Video size={14} aria-hidden /> : <MapPin size={14} aria-hidden />}
-                    <span>{e.donde}</span>
-                  </p>
-                )}
-
-                <div className={s.pie}>
-                  {entrarYa ? (
-                    <a
-                      href={e.enlace as string}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={s.botonEntrar}
-                    >
-                      Entrar a la transmisión
-                    </a>
-                  ) : (
-                    <button
-                      type="button"
-                      className={confirmado ? s.botonConfirmado : s.boton}
-                      onClick={() => responder(e)}
-                      disabled={guardando === e.id}
-                      aria-pressed={confirmado}
-                    >
-                      {confirmado ? <><Check size={13} aria-hidden /> Asistirás</> : <><Clock size={13} aria-hidden /> Confirmar asistencia</>}
-                    </button>
-                  )}
-
-                  {/* Para que no se le olvide. Está aquí además de en La Red
-                      porque esta es la tarjeta que la gente ve de verdad: a la
-                      pestaña entra mucha menos. */}
-                  <AgregarACalendario
-                    id={e.id}
-                    titulo={e.titulo}
-                    descripcion={e.descripcion}
-                    anfitrion={e.anfitrion}
-                    lugar={e.donde}
-                    starts_at={e.empiezaEn}
-                    ends_at={e.terminaEn}
-                    enlace={e.enlace}
-                    compacto
-                  />
-
-                  {/* El contador solo cuando hay alguien. Un "0 asistirán"
-                      espanta más de lo que convoca. */}
-                  {e.confirmados > 0 && (
-                    <span className={s.confirmados}>
-                      {e.confirmados === 1 ? "1 confirmada" : `${e.confirmados} confirmadas`}
+                  <div className={s.etiquetas}>
+                    <span className={e.online ? s.etiquetaOnline : s.etiquetaPresencial}>
+                      {e.online ? <><Video size={11} /> En línea</> : <><MapPin size={11} /> Presencial</>}
                     </span>
+                    {cuantoFalta(e.empiezaEn) && (
+                      <span className={s.cuenta}>{cuantoFalta(e.empiezaEn)}</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className={s.cuerpo}>
+                  <h3 className={s.tarjetaTitulo}>{e.titulo}</h3>
+
+                  {/* Con quién, antes que cuándo: en una tarjeta de anuncio es
+                      lo que decide si se sigue leyendo. */}
+                  {e.anfitrion && (
+                    <p className={s.anfitrion}>
+                      <UserRound size={13} aria-hidden />
+                      <span>Con {e.anfitrion}</span>
+                    </p>
+                  )}
+
+                  <p className={s.dato}>
+                    <CalendarDays size={14} aria-hidden />
+                    <span>{fecha(e.empiezaEn)} · {hora(e.empiezaEn)}</span>
+                  </p>
+                  {e.donde && (
+                    <p className={s.dato}>
+                      {e.online ? <Video size={14} aria-hidden /> : <MapPin size={14} aria-hidden />}
+                      <span>{e.donde}</span>
+                    </p>
+                  )}
+
+                  {/* Dos líneas de la descripción, cortadas. Lo justo para
+                      saber de qué va; el resto está al abrirla. */}
+                  {e.descripcion?.trim() && (
+                    <p className={s.resumen}>{e.descripcion}</p>
                   )}
                 </div>
+              </button>
+
+              <div className={s.pie}>
+                {entrarYa ? (
+                  <a
+                    href={e.enlace as string}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={s.botonEntrar}
+                  >
+                    Entrar a la transmisión
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    className={confirmado ? s.botonConfirmado : s.boton}
+                    onClick={() => responder(e)}
+                    disabled={guardando === e.id}
+                    aria-pressed={confirmado}
+                  >
+                    {confirmado ? <><Check size={13} aria-hidden /> Asistirás</> : <><Clock size={13} aria-hidden /> Confirmar asistencia</>}
+                  </button>
+                )}
+
+                {/* Para que no se le olvide. Está aquí además de en La Red
+                    porque esta es la tarjeta que la gente ve de verdad: a la
+                    pestaña entra mucha menos. */}
+                <AgregarACalendario id={e.id} compacto />
+
+                <Caras
+                  caras={e.caras ?? []}
+                  total={e.confirmados}
+                  onAbrir={() => setAbierto(e.id)}
+                />
               </div>
             </article>
           )
         })}
       </div>
+
+      {/* Uno solo para toda la sección, y fuera de las tarjetas: .tarjeta se
+          mueve con transform al pasar por encima, y dentro de un elemento
+          transformado un position:fixed deja de medirse contra la pantalla. */}
+      <DetalleEncuentro
+        encuentro={detalle}
+        onClose={() => setAbierto(null)}
+        onResponder={responder}
+        guardando={guardando === detalle?.id}
+      />
     </section>
+  )
+}
+
+/**
+ * Las caras de quienes van, unas sobre otras.
+ *
+ * Sin nadie apuntado no se dibuja nada: una pila vacía, o un «0 confirmadas»,
+ * espanta más de lo que convoca.
+ */
+function Caras({
+  caras, total, onAbrir,
+}: {
+  caras: Array<{ id: string; nombre: string; avatar: string | null }>
+  total: number
+  onAbrir: () => void
+}) {
+  if (total <= 0 || caras.length === 0) return null
+  const restantes = total - caras.length
+
+  return (
+    <button
+      type="button"
+      className={s.pila}
+      onClick={onAbrir}
+      aria-label={`Ver quién va: ${total === 1 ? "una persona" : `${total} personas`}`}
+    >
+      {caras.map((c) =>
+        c.avatar ? (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img key={c.id} src={c.avatar} alt="" title={c.nombre} className={s.cara} />
+        ) : (
+          <span key={c.id} title={c.nombre} className={s.cara}>
+            {c.nombre.slice(0, 1).toUpperCase()}
+          </span>
+        ),
+      )}
+      {restantes > 0 && <span className={`${s.cara} ${s.caraMas}`}>+{restantes}</span>}
+    </button>
   )
 }

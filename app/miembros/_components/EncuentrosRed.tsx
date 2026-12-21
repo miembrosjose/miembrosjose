@@ -646,21 +646,7 @@ export function EncuentrosRed() {
                   {/* Añadirlo al calendario del móvil o del ordenador. Va al
                       lado de «Voy» porque es el gesto siguiente: he dicho que
                       voy, ahora que no se me olvide. */}
-                  <AgregarACalendario
-                    id={e.id}
-                    titulo={e.titulo}
-                    descripcion={e.descripcion}
-                    anfitrion={e.anfitrion}
-                    lugar={
-                      e.modalidad === "online"
-                        ? e.lugar || "En línea"
-                        : [e.lugar, e.ciudad?.name, e.country].filter(Boolean).join(" · ")
-                    }
-                    starts_at={e.starts_at}
-                    ends_at={e.ends_at}
-                    enlace={e.enlace}
-                    compacto
-                  />
+                  <AgregarACalendario id={e.id} compacto />
                   {(e.soy_organizador || e.puedo_moderar) && (
                     <button
                       type="button"
