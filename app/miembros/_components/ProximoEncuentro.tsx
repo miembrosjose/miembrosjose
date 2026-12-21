@@ -55,7 +55,11 @@ function fecha(iso: string): string {
 
 function hora(iso: string): string {
   try {
-    return new Date(iso).toLocaleTimeString("es-419", { hour: "2-digit", minute: "2-digit" })
+    // Con el nombre del reloj: la hora que sale es la del aparato de quien
+    // mira, y sin decirlo parece la del anuncio.
+    return new Date(iso).toLocaleTimeString("es-419", {
+      hour: "2-digit", minute: "2-digit", timeZoneName: "shortGeneric",
+    })
   } catch { return "" }
 }
 

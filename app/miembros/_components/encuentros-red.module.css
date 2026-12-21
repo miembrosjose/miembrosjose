@@ -863,3 +863,21 @@
   text-transform: uppercase;
   white-space: nowrap;
 }
+
+/* ── En qué reloj se está escribiendo la fecha ───────────────────────────── */
+/* Debajo de «Empieza» y «Termina». No es un error ni un consejo: es un dato
+   que el <input datetime-local> esconde, porque guarda la hora del aparato sin
+   decir cuál es. Por eso va en el color del cuerpo y no en el gris de las
+   ayudas: hay que leerlo. */
+.zona {
+  margin: -0.35rem 0 0;
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.zona strong {
+  font-weight: 500;
+  color: var(--gold-soft, #e6cf95);
+}

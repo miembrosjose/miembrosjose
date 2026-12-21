@@ -14,10 +14,19 @@
 //     quien use Google en el ordenador.
 //   · Outlook — lo mismo para quien use Hotmail u Outlook.
 //
+// POR QUÉ EL MENÚ VA EN UN PORTAL
+//   Las tarjetas que llevan este botón (la del calendario y la del próximo
+//   encuentro) tienen `overflow: hidden` para recortar el banner, así que un
+//   menú colocado dentro salía CORTADO: se veía la primera línea y nada más.
+//   Por eso se dibuja en <body> y se coloca a mano desde la posición del
+//   botón. Quitar el overflow de las tarjetas no valía: es lo que redondea
+//   las esquinas del banner.
+//
 // LO QUE NO HACE: no suscribe. Si después se cambia la hora del encuentro, el
 // calendario de quien ya lo añadió no se entera solo; hay que avisar.
 
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { CalendarPlus, Check } from "lucide-react"
 import {
   urlGoogleCalendar,
@@ -49,24 +58,65 @@ export function AgregarACalendario({
 }: Props) {
   const [abierto, setAbierto] = useState(false)
   const [hecho, setHecho] = useState(false)
+  const [sitio, setSitio] = useState<{ top: number; left: number } | null>(null)
   const caja = useRef<HTMLDivElement>(null)
+  const boton = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+
+  // Dónde cae el menú. Se calcula desde el botón porque el menú ya no vive
+  // dentro de él: está en <body>.
+  const colocar = useCallback(() => {
+    const r = boton.current?.getBoundingClientRect()
+    if (r) setSitio({ top: r.bottom + 6, left: r.left })
+  }, [])
 
   // Cerrar al pulsar fuera o con Escape. Sin esto, en el móvil el menú se
   // queda abierto encima de la tarjeta siguiente y hay que adivinar cómo
   // quitarlo.
   useEffect(() => {
     if (!abierto) return
+    // El menú ya no está dentro de `caja`, así que hay que preguntar también
+    // por él. Sin esto, el mousedown sobre una opción cerraba el menú, React
+    // quitaba el <a> y el clic no llegaba a ocurrir: la descarga no pasaba.
     const fuera = (e: MouseEvent) => {
-      if (caja.current && !caja.current.contains(e.target as Node)) setAbierto(false)
+      const d = e.target as Node
+      if (caja.current?.contains(d) || menu.current?.contains(d)) return
+      setAbierto(false)
     }
     const escape = (e: KeyboardEvent) => { if (e.key === "Escape") setAbierto(false) }
     document.addEventListener("mousedown", fuera)
     document.addEventListener("keydown", escape)
+    window.addEventListener("scroll", colocar, true)
+    window.addEventListener("resize", colocar)
     return () => {
       document.removeEventListener("mousedown", fuera)
       document.removeEventListener("keydown", escape)
+      window.removeEventListener("scroll", colocar, true)
+      window.removeEventListener("resize", colocar)
     }
-  }, [abierto])
+  }, [abierto, colocar])
+
+  // Ya colocado y medido: si se sale por la derecha o por abajo, se recoloca.
+  // Se mide en vez de suponer el ancho porque el menú crece con el texto y con
+  // el tamaño de letra del navegador.
+  useLayoutEffect(() => {
+    if (!abierto || !sitio) return
+    const m = menu.current
+    const r = m?.getBoundingClientRect()
+    const b = boton.current?.getBoundingClientRect()
+    if (!r || !b) return
+    const MARGEN = 12
+    let { top, left } = sitio
+    if (r.right > window.innerWidth - MARGEN) {
+      left = Math.max(MARGEN, window.innerWidth - MARGEN - r.width)
+    }
+    // Sin sitio debajo, se abre hacia arriba. Pasa en el móvil cuando la
+    // tarjeta está al final de la pantalla.
+    if (r.bottom > window.innerHeight - MARGEN && b.top - r.height - 6 > MARGEN) {
+      top = b.top - r.height - 6
+    }
+    if (top !== sitio.top || left !== sitio.left) setSitio({ top, left })
+  }, [abierto, sitio])
 
   const inicio = new Date(starts_at)
   if (Number.isNaN(inicio.getTime())) return null
@@ -99,7 +149,8 @@ export function AgregarACalendario({
     <div className={styles.caja} ref={caja}>
       <button
         type="button"
-        onClick={() => setAbierto((v) => !v)}
+        ref={boton}
+        onClick={() => { colocar(); setAbierto((v) => !v) }}
         className={`${styles.boton} ${compacto ? styles.botonCompacto : ""}`}
         aria-expanded={abierto}
         aria-haspopup="menu"
@@ -108,8 +159,8 @@ export function AgregarACalendario({
         {hecho ? "Añadido" : compacto ? "Calendario" : "Añadir a mi calendario"}
       </button>
 
-      {abierto && (
-        <div className={styles.menu} role="menu">
+      {abierto && createPortal(
+        <div className={styles.menu} role="menu" ref={menu} style={{ top: sitio?.top ?? 0, left: sitio?.left ?? 0 }}>
           <a
             href={`/api/red/encuentros/${id}/ics`}
             download
@@ -142,7 +193,8 @@ export function AgregarACalendario({
             <span className={styles.opcionTitulo}>Outlook</span>
             <span className={styles.opcionPie}>Para quien use Hotmail u Outlook</span>
           </a>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )

@@ -121,10 +121,35 @@ function yaPaso(iso: string): boolean {
 
 function cuando(iso: string): string {
   const d = new Date(iso)
+  // `shortGeneric` dice «hora de España», «hora de Ciudad de México». Con
+  // `short` saldría «GMT+1», que no le dice nada a nadie. Va porque la hora
+  // que se pinta es la DEL APARATO de quien mira: sin nombrarla, alguien en
+  // España ve las 18:00 en un encuentro anunciado «11 a. m. hora de México» y
+  // cree que hay un error.
   return d.toLocaleString("es-419", {
     weekday: "long", day: "numeric", month: "long",
-    hour: "2-digit", minute: "2-digit",
+    hour: "2-digit", minute: "2-digit", timeZoneName: "shortGeneric",
   })
+}
+
+/** El nombre del reloj de este aparato: «hora de Ecuador», «hora de España». */
+function zonaDeAqui(d: Date): string {
+  const p = new Intl.DateTimeFormat("es-419", { timeZoneName: "shortGeneric" })
+    .formatToParts(d)
+    .find((x) => x.type === "timeZoneName")
+  return p?.value ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+}
+
+const RELOJ_MX = "America/Mexico_City"
+
+/** La misma hora leída en Ciudad de México. Con el día si allí ya es otro. */
+function enMexico(d: Date): string {
+  const hora = new Intl.DateTimeFormat("es-MX", {
+    timeZone: RELOJ_MX, hour: "2-digit", minute: "2-digit",
+  }).format(d)
+  const dia = (tz?: string) =>
+    new Intl.DateTimeFormat("es-MX", { timeZone: tz, day: "numeric", month: "long" }).format(d)
+  return dia(RELOJ_MX) === dia() ? hora : `${hora} del ${dia(RELOJ_MX)}`
 }
 
 /**
@@ -733,6 +758,11 @@ function Formulario({
   // El campo no deja elegir nada anterior a ahora. Es una comodidad: la regla
   // de verdad la aplica el servidor, que no se fía del navegador.
   const ahora = paraInput(new Date().toISOString())
+
+  // Solo se puede hablar de zonas cuando hay una fecha escrita y es válida.
+  const fechaValida = Boolean(inicio) && !Number.isNaN(new Date(inicio).getTime())
+  const mismoRelojQueMexico =
+    Intl.DateTimeFormat().resolvedOptions().timeZone === RELOJ_MX
   const [enviando, setEnviando] = useState(false)
 
   useEffect(() => {
@@ -928,6 +958,20 @@ function Formulario({
           />
         </label>
       </div>
+
+      {/* En qué reloj se está escribiendo. El <input datetime-local> no tiene
+          zona: toma la del aparato de quien convoca. Quien organiza desde
+          Ecuador y escribe «11:00» pensando en México se equivoca por una
+          hora, y no hay forma de notarlo después. Por eso se dice aquí, y se
+          da la hora de México hecha, que es con la que se anuncian los
+          encuentros de esta comunidad. */}
+      {fechaValida && (
+        <p className={styles.zona}>
+          Lo escribes en <strong>{zonaDeAqui(new Date(inicio))}</strong>, el reloj de este
+          aparato. Cada miembro lo verá en el suyo.
+          {!mismoRelojQueMexico && <> En Ciudad de México serán las {enMexico(new Date(inicio))}.</>}
+        </p>
+      )}
 
       <div className={styles.fila}>
         <label className={styles.label}>
