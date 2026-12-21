@@ -404,11 +404,15 @@
 /* Abajo a la izquierda: arriba a la derecha vive el sello de borrador, y en
    el centro el botón de play. Fondo propio bien oscuro porque encima de una
    portada clara un texto traslúcido no se lee. */
+/* Arriba y no abajo, a propósito: VTurb deja quemado en la propia miniatura
+   el rótulo con el nombre del participante de Zoom, y ese rótulo va SIEMPRE
+   abajo a la izquierda. Una etiqueta nuestra ahí encima se leía como dos
+   nombres pisados. */
 .anfitrionEtiqueta {
   position: absolute;
   z-index: 2;
   left: 0.5rem;
-  bottom: 0.5rem;
+  top: 0.5rem;
   max-width: calc(100% - 1rem);
   padding: 0.22rem 0.55rem;
   border: 1px solid rgba(217, 184, 102, 0.4);

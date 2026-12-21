@@ -15,16 +15,20 @@
   margin-bottom: 1.4rem;
 }
 
+/* ── El título ───────────────────────────────────────────────────────────
+   Era un `display: flex`, y por eso se veía mal en el móvil: la rayita, «Últimos
+   encuentros» y «de la Red» eran TRES cajas en una fila que no envolvía, así que
+   en una pantalla estrecha cada una partía sus palabras por su cuenta y salía
+   una escalera. Ahora es texto normal que fluye y envuelve donde le toca. */
 .titulo {
-  display: flex;
-  align-items: center;
-  gap: 0.875rem;
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.75rem;
+  font-size: clamp(1.3rem, 6vw, 1.75rem);
   font-weight: 600;
   letter-spacing: -0.01em;
+  line-height: 1.2;
   color: var(--text-primary);
+  text-wrap: balance;
 }
 
 .acento {
@@ -32,12 +36,19 @@
   font-style: italic;
 }
 
+/* Dentro del texto, no al lado: así no obliga a la frase a caber en lo que
+   sobra. En el móvil desaparece — ahí el ancho es el lujo que no hay. */
 .raya {
-  display: inline-flex;
+  display: inline-block;
   width: 32px;
   height: 1px;
+  margin-right: 0.875rem;
+  vertical-align: middle;
   background: var(--accent-red);
-  flex-shrink: 0;
+}
+
+@media (max-width: 560px) {
+  .raya { display: none; }
 }
 
 .verTodas {
@@ -165,8 +176,44 @@
   text-transform: capitalize;
 }
 
-@media (max-width: 480px) {
-  .titulo { font-size: 1.35rem; }
+/* Dos líneas de la descripción. `-webkit-line-clamp` pone los puntos
+   suspensivos solo; cortar el texto a mano por número de letras parte palabras
+   y no sabe cuántas caben de verdad. */
+.resumen {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 0.1rem;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: #9a9ab5;
+}
+
+/* Quién la sostuvo, sobre la miniatura. Misma etiqueta que en el archivo de
+   La Red, para que se reconozca igual en los dos sitios. */
+/* Arriba y no abajo, a propósito: VTurb deja quemado en la propia miniatura
+   el rótulo con el nombre del participante de Zoom, y ese rótulo va SIEMPRE
+   abajo a la izquierda. Una etiqueta nuestra ahí encima se leía como dos
+   nombres pisados. */
+.anfitrion {
+  position: absolute;
+  z-index: 2;
+  left: 0.5rem;
+  top: 0.5rem;
+  max-width: calc(100% - 1rem);
+  padding: 0.22rem 0.55rem;
+  border: 1px solid rgba(217, 184, 102, 0.4);
+  border-radius: 999px;
+  background: rgba(5, 5, 16, 0.82);
+  color: var(--gold-soft, #e6cf95);
+  font-family: var(--font-body, sans-serif);
+  font-size: 0.7rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

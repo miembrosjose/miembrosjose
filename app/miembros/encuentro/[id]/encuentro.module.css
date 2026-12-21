@@ -102,11 +102,22 @@
   text-decoration: none;
 }
 
+/* ── La descripción ──────────────────────────────────────────────────────
+   Tenía `max-width: 68ch`, que en un artículo de 880px la dejaba en un cajón
+   visiblemente más estrecho que el vídeo de encima, pegada a la izquierda y con
+   media página vacía al lado. Parecía un fallo de maquetación, y lo era.
+
+   Ahora ocupa el mismo ancho que el reproductor. Para que esa medida siga
+   siendo cómoda de leer, la letra crece y respira más: una línea larga se lee
+   bien si el renglón es alto y el cuerpo grande, y se lee mal si son pequeños.
+
+   `pre-wrap` se queda: respeta los saltos de línea que escribió quien la
+   convocó, que es como están hechas estas descripciones por puntos. */
 .descripcion {
   margin: 1.8rem 0 0;
-  font-size: 0.95rem;
-  line-height: 1.75;
+  font-size: clamp(1rem, 1.5vw, 1.12rem);
+  line-height: 1.8;
   color: #c3c6d8;
   white-space: pre-wrap;
-  max-width: 68ch;
+  text-wrap: pretty;
 }

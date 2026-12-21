@@ -83,6 +83,13 @@ export function UltimasGrabaciones({ onVerTodas }: { onVerTodas?: () => void }) 
                 <span className={s.play} aria-hidden>
                   <Play size={18} fill="currentColor" />
                 </span>
+                {/* Quién la sostuvo, sobre la imagen. La miniatura de VTurb
+                    suele llevar el nombre quemado en el propio vídeo, pero eso
+                    es un fotograma: no se puede buscar, no se puede filtrar y
+                    cambia el día que se cambia la portada. */}
+                {g.anfitrion && (
+                  <span className={s.anfitrion}>Con {g.anfitrion}</span>
+                )}
               </span>
 
               <span className={s.cuerpo}>
@@ -91,6 +98,13 @@ export function UltimasGrabaciones({ onVerTodas }: { onVerTodas?: () => void }) 
                   <CalendarDays size={13} aria-hidden />
                   {fechaCorta(g.fecha)}
                 </span>
+                {/* Dos líneas y corte. Sin esto la tarjeta era un título y una
+                    fecha flotando sobre un hueco: no decía de qué iba el
+                    encuentro, que es lo único que hace falta para decidir si se
+                    abre. */}
+                {g.descripcion?.trim() && (
+                  <span className={s.resumen}>{g.descripcion}</span>
+                )}
               </span>
             </Link>
           </li>

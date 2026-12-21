@@ -31,24 +31,35 @@
   color: #b49ddb;
 }
 
+/* ── El título ───────────────────────────────────────────────────────────
+   Era un `display: flex`: la rayita y el texto eran cajas de una fila que no
+   envolvía, así que en una pantalla estrecha la frase partía sus palabras
+   dentro de lo poco que le sobraba y salía una escalera. Texto normal, que
+   fluye y envuelve. Mismo arreglo que en ultimas-grabaciones. */
 .titulo {
-  display: flex;
-  align-items: center;
-  gap: 0.875rem;
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.75rem;
+  font-size: clamp(1.3rem, 6vw, 1.75rem);
   font-weight: 600;
   letter-spacing: -0.01em;
+  line-height: 1.2;
   color: var(--text-primary);
+  text-wrap: balance;
 }
 
+/* Dentro del texto, no al lado. En el móvil desaparece: ahí el ancho es el
+   lujo que no hay. */
 .raya {
-  display: inline-flex;
+  display: inline-block;
   width: 32px;
   height: 1px;
+  margin-right: 0.875rem;
+  vertical-align: middle;
   background: var(--accent-red);
-  flex-shrink: 0;
+}
+
+@media (max-width: 560px) {
+  .raya { display: none; }
 }
 
 .verTodos {
@@ -340,7 +351,6 @@
 }
 
 @media (max-width: 480px) {
-  .titulo { font-size: 1.35rem; }
   .arte { height: 128px; }
 }
 
