@@ -100,6 +100,11 @@ export async function POST(req: Request) {
       titulo: body.titulo.trim(),
       descripcion:
         typeof body.descripcion === "string" ? body.descripcion.trim() : "",
+      // Quién la sostuvo. Un nombre a mano, igual que en los encuentros: ver
+      // docs/sql/grabaciones_anfitrion.sql.
+      ...(typeof body.anfitrion === "string" && body.anfitrion.trim()
+        ? { anfitrion: body.anfitrion.trim().slice(0, 120) }
+        : {}),
       embed: g.embed,
       cuenta_id: g.cuentaId,
       player_id: g.playerId,
@@ -116,6 +121,19 @@ export async function POST(req: Request) {
     .single()
 
   if (error) {
+    // El mensaje crudo de Postgres —«column … does not exist»— manda a buscar
+    // el fallo en el panel, que está bien. El problema es que falta correr un
+    // SQL, y eso se dice con esas palabras.
+    if (/anfitrion/i.test(error.message)) {
+      return NextResponse.json(
+        {
+          error:
+            "Falta la columna del anfitrión en la base de datos. Corre " +
+            "docs/sql/grabaciones_anfitrion.sql, o deja ese campo vacío.",
+        },
+        { status: 409 },
+      )
+    }
     console.error("[admin/grabaciones] POST", error.message)
     return NextResponse.json({ error: error.message }, { status: 500 })
   }

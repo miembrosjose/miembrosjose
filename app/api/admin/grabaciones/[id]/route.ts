@@ -69,6 +69,12 @@ export async function PATCH(
   }
 
   if (typeof body.titulo === "string") parche.titulo = body.titulo.trim()
+  // Vacío lo deja a null: quitarle el anfitrión a una grabación es una
+  // decisión, no un olvido, y tiene que poder hacerse.
+  if (typeof body.anfitrion === "string") {
+    const a = body.anfitrion.trim().slice(0, 120)
+    parche.anfitrion = a || null
+  }
   if (typeof body.descripcion === "string") {
     parche.descripcion = body.descripcion.trim()
   }
@@ -141,6 +147,19 @@ export async function PATCH(
     .single()
 
   if (error) {
+    // El mensaje crudo de Postgres —«column … does not exist»— manda a buscar
+    // el fallo en el panel, que está bien. El problema es que falta correr un
+    // SQL, y eso se dice con esas palabras.
+    if (/anfitrion/i.test(error.message)) {
+      return NextResponse.json(
+        {
+          error:
+            "Falta la columna del anfitrión en la base de datos. Corre " +
+            "docs/sql/grabaciones_anfitrion.sql, o deja ese campo vacío.",
+        },
+        { status: 409 },
+      )
+    }
     console.error("[admin/grabaciones PATCH]", error.message)
     return NextResponse.json({ error: error.message }, { status: 500 })
   }

@@ -33,6 +33,8 @@ type Fila = {
   miniatura: string | null
   embed: string
   estado: string
+  /** Ausente mientras no se haya corrido grabaciones_anfitrion.sql. */
+  anfitrion?: string | null
 }
 
 export async function GET(req: NextRequest) {
@@ -46,26 +48,39 @@ export async function GET(req: NextRequest) {
   const pagina = Math.max(0, Number(sp.get("pagina")) || 0)
   const porCrudo = Number(sp.get("por")) || POR_PAGINA_POR_DEFECTO
   const por = Math.min(POR_PAGINA_MAXIMO, Math.max(1, porCrudo))
+  // Filtrar por quien la sostuvo. Vacío = todas.
+  const anfitrion = (sp.get("anfitrion") || "").trim().slice(0, 120)
 
   const desde = pagina * por
   const hasta = desde + por - 1
 
-  const { data, error, count } = await supabase
-    .from("network_recordings")
-    // `cuenta_id` y `player_id` no se piden: las direcciones se sacan de
-    // `embed`, que es la única fuente. Traerlas además invitaría a armar la
-    // dirección con ellas en algún sitio, y entonces habría dos.
-    .select(
-      "id, titulo, descripcion, fecha, miniatura, embed, estado",
-      { count: "exact" },
-    )
-    // Las fijadas arriba; el resto, lo más reciente primero. `id` al final
-    // deja el orden estable cuando dos grabaciones comparten fecha, que es lo
-    // normal: una reunión da varias piezas el mismo día.
-    .order("sort_order", { ascending: false })
-    .order("fecha", { ascending: false })
-    .order("id", { ascending: false })
-    .range(desde, hasta)
+  // `cuenta_id` y `player_id` no se piden: las direcciones se sacan de
+  // `embed`, que es la única fuente. Traerlas además invitaría a armar la
+  // dirección con ellas en algún sitio, y entonces habría dos.
+  const SIN_ANFITRION = "id, titulo, descripcion, fecha, miniatura, embed, estado"
+  const CON_ANFITRION = SIN_ANFITRION + ", anfitrion"
+
+  const pedir = (campos: string) => {
+    let q = supabase
+      .from("network_recordings")
+      .select(campos, { count: "exact" })
+    if (anfitrion) q = q.eq("anfitrion", anfitrion)
+    return q
+      // Las fijadas arriba; el resto, lo más reciente primero. `id` al final
+      // deja el orden estable cuando dos grabaciones comparten fecha, que es
+      // lo normal: una reunión da varias piezas el mismo día.
+      .order("sort_order", { ascending: false })
+      .order("fecha", { ascending: false })
+      .order("id", { ascending: false })
+      .range(desde, hasta)
+  }
+
+  // Mientras grabaciones_anfitrion.sql no se haya corrido, se pide sin esa
+  // columna y el archivo funciona igual, sin decir de quién es cada una.
+  let { data, error, count } = await pedir(CON_ANFITRION)
+  if (error && /anfitrion/i.test(error.message)) {
+    ;({ data, error, count } = await pedir(SIN_ANFITRION))
+  }
 
   if (error) {
     // ── MIENTRAS EL SQL NO SE HAYA CORRIDO ────────────────────────────────
@@ -86,11 +101,38 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Database error" }, { status: 500 })
   }
 
-  const filas = (data || []) as Fila[]
+  const filas = (data || []) as unknown as Fila[]
   const total = count ?? filas.length
+
+  // ── Quiénes han sostenido algo ───────────────────────────────────────────
+  // Para poder filtrar hay que saber por quién, y eso no se puede sacar de la
+  // página que se está viendo: en la página dos no saldrían los anfitriones
+  // de la uno. Se pregunta aparte, por todo el archivo.
+  //
+  // Postgres no tiene un «distinct» que PostgREST sepa pedir, así que se traen
+  // los nombres y se repiten aquí. Con un archivo de cientos de grabaciones
+  // sigue siendo una lista de nombres cortos; el día que sean miles, esto se
+  // convierte en una vista.
+  let anfitriones: string[] = []
+  {
+    const r = await supabase
+      .from("network_recordings")
+      .select("anfitrion")
+      .not("anfitrion", "is", null)
+      .limit(1000)
+    if (!r.error) {
+      const vistos = new Set<string>()
+      for (const row of (r.data || []) as Array<{ anfitrion: string | null }>) {
+        const a = (row.anfitrion || "").trim()
+        if (a) vistos.add(a)
+      }
+      anfitriones = [...vistos].sort((x, y) => x.localeCompare(y, "es"))
+    }
+  }
 
   return NextResponse.json({
     grabaciones: filas.map(aRespuesta),
+    anfitriones,
     total,
     pagina,
     por,
@@ -123,6 +165,7 @@ function aRespuesta(f: Fila) {
     titulo: f.titulo,
     descripcion: f.descripcion,
     fecha: f.fecha,
+    anfitrion: f.anfitrion ?? null,
     // ── LAS GUARDADAS ANTES SE ARREGLAN SOLAS ──────────────────────────
     // Las grabaciones publicadas antes de descubrir que `thumbnail.jpg` son
     // 64×36 píxeles tienen esa dirección escrita en la base. Corregirlas

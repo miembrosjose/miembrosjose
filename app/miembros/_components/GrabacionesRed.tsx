@@ -52,8 +52,10 @@ const GrabacionesManagerModal = dynamic(
 
 export function GrabacionesRed() {
   const { isAdmin } = useAuth()
-  const { grabaciones, total, hayMas, cargando, trayendoMas, error, sinTabla, cargarMas } =
-    useGrabaciones()
+  const {
+    grabaciones, total, hayMas, cargando, trayendoMas, error, sinTabla, cargarMas,
+    anfitriones, filtroAnfitrion, setFiltroAnfitrion,
+  } = useGrabaciones()
 
   const [panelAbierto, setPanelAbierto] = useState(false)
 
@@ -91,6 +93,33 @@ export function GrabacionesRed() {
         </p>
       )}
 
+      {/* Filtrar por quien la sostuvo. Solo aparece si hay al menos dos
+          anfitriones distintos: con uno, el filtro no filtra nada y lo único
+          que hace es ocupar sitio y sugerir que falta gente. */}
+      {anfitriones.length > 1 && (
+        <div className={styles.filtros} role="group" aria-label="Filtrar por anfitrión">
+          <button
+            type="button"
+            onClick={() => setFiltroAnfitrion("")}
+            aria-pressed={filtroAnfitrion === ""}
+            className={`${styles.filtro} ${filtroAnfitrion === "" ? styles.filtroOn : ""}`}
+          >
+            Todas
+          </button>
+          {anfitriones.map((a) => (
+            <button
+              key={a}
+              type="button"
+              onClick={() => setFiltroAnfitrion(filtroAnfitrion === a ? "" : a)}
+              aria-pressed={filtroAnfitrion === a}
+              className={`${styles.filtro} ${filtroAnfitrion === a ? styles.filtroOn : ""}`}
+            >
+              {a}
+            </button>
+          ))}
+        </div>
+      )}
+
       {cargando ? (
         <p className={styles.cargando}>
           <Loader2 size={14} className={styles.spin} aria-hidden /> Cargando el archivo…
@@ -98,12 +127,30 @@ export function GrabacionesRed() {
       ) : grabaciones.length === 0 ? (
         <div className={styles.vacio}>
           <Film size={26} aria-hidden />
-          <p>Todavía no hay ninguna grabación publicada.</p>
-          <span>
-            {isAdmin
-              ? "Súbela a VTurb, copia su código con el icono </> y pégalo en «Gestionar»."
-              : "Cuando se grabe el primer encuentro, aparecerá aquí."}
-          </span>
+          {filtroAnfitrion ? (
+            /* Vacío por el filtro, no porque no haya archivo. Decirle a quien
+               acaba de filtrar que «todavía no hay ninguna grabación» le haría
+               pensar que algo se rompió. */
+            <>
+              <p>No hay grabaciones de {filtroAnfitrion}.</p>
+              <button
+                type="button"
+                className={styles.filtro}
+                onClick={() => setFiltroAnfitrion("")}
+              >
+                Ver todas
+              </button>
+            </>
+          ) : (
+            <>
+              <p>Todavía no hay ninguna grabación publicada.</p>
+              <span>
+                {isAdmin
+                  ? "Súbela a VTurb, copia su código con el icono </> y pégalo en «Gestionar»."
+                  : "Cuando se grabe el primer encuentro, aparecerá aquí."}
+              </span>
+            </>
+          )}
         </div>
       ) : (
         <>
@@ -132,6 +179,13 @@ export function GrabacionesRed() {
                     <span className={styles.sinMiniatura}>
                       <Video size={30} aria-hidden />
                     </span>
+                  )}
+                  {/* Quién la sostuvo, sobre la imagen. Va aquí y no en el
+                      texto de abajo porque en una rejilla se elige mirando las
+                      portadas: un dato que solo está en el pie obliga a leer
+                      las doce tarjetas para encontrar la de alguien. */}
+                  {g.anfitrion && (
+                    <span className={styles.anfitrionEtiqueta}>{g.anfitrion}</span>
                   )}
                   <span className={styles.play}>
                     <span className={styles.playCirculo}>

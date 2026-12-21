@@ -29,6 +29,8 @@ export type GrabacionVista = {
   descripcion: string
   fecha: string
   miniatura: string | null
+  /** Quién la sostuvo. Null mientras nadie se lo haya puesto. */
+  anfitrion: string | null
   borrador: boolean
   iframe: string | null
   script: string | null
@@ -42,6 +44,7 @@ export type GrabacionAdmin = {
   descripcion: string
   fecha: string
   miniatura: string | null
+  anfitrion: string | null
   cuenta_id: string | null
   player_id: string | null
   embed: string
@@ -63,6 +66,11 @@ const POR_TANDA = 12
 
 export function useGrabaciones() {
   const [grabaciones, setGrabaciones] = useState<GrabacionVista[]>([])
+  // Por quién se está filtrando, y por quién SE PUEDE filtrar. La segunda
+  // lista la manda el servidor mirando el archivo entero: sacarla de lo que
+  // hay cargado dejaría fuera a los anfitriones que están en la página dos.
+  const [filtroAnfitrion, setFiltroAnfitrion] = useState("")
+  const [anfitriones, setAnfitriones] = useState<string[]>([])
   const [total, setTotal] = useState(0)
   const [hayMas, setHayMas] = useState(false)
   const [cargando, setCargando] = useState(true)
@@ -72,21 +80,26 @@ export function useGrabaciones() {
   const [sinTabla, setSinTabla] = useState(false)
 
   const traer = useCallback(async (pagina: number) => {
-    const r = await fetch(
-      `/api/red/grabaciones?pagina=${pagina}&por=${POR_TANDA}`,
-      { credentials: "include" },
-    )
+    const params = new URLSearchParams({
+      pagina: String(pagina),
+      por: String(POR_TANDA),
+    })
+    if (filtroAnfitrion) params.set("anfitrion", filtroAnfitrion)
+    const r = await fetch(`/api/red/grabaciones?${params}`, {
+      credentials: "include",
+    })
     if (!r.ok) {
       const d = (await r.json().catch(() => ({}))) as { error?: string }
       throw new Error(d.error || `HTTP ${r.status}`)
     }
     return (await r.json()) as {
       grabaciones: GrabacionVista[]
+      anfitriones?: string[]
       total: number
       hayMas: boolean
       sinTabla?: boolean
     }
-  }, [])
+  }, [filtroAnfitrion])
 
   /** Vuelve a empezar desde la primera tanda. */
   const refrescar = useCallback(async () => {
@@ -98,6 +111,10 @@ export function useGrabaciones() {
       setTotal(j.total)
       setHayMas(j.hayMas)
       setSinTabla(!!j.sinTabla)
+      // La lista de anfitriones viene completa en cada respuesta y no depende
+      // del filtro: si se vaciara al filtrar, elegir uno dejaría sin manera de
+      // volver a los demás.
+      if (j.anfitriones) setAnfitriones(j.anfitriones)
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo cargar el archivo.")
     } finally {
@@ -141,6 +158,9 @@ export function useGrabaciones() {
   return {
     grabaciones, total, hayMas, cargando, trayendoMas, error, sinTabla,
     cargarMas, refrescar,
+    // Cambiar el filtro cambia `traer`, que cambia `refrescar`, que es de lo
+    // que depende el efecto: la primera tanda se vuelve a pedir sola.
+    anfitriones, filtroAnfitrion, setFiltroAnfitrion,
   }
 }
 
@@ -183,6 +203,7 @@ export function useGrabacionesAdmin() {
   const crear = useCallback(
     async (datos: {
       titulo: string; descripcion: string; embed: string; fecha?: string
+      anfitrion?: string
       /** La portada elegida a mano. Sin ella manda la que genere VTurb. */
       portada?: string | null
     }) => {

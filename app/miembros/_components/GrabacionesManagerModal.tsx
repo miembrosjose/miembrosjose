@@ -325,7 +325,7 @@ function Accion({
 // ═══════════════════════════════════════════════════════════════════════════
 
 type Datos = {
-  titulo: string; descripcion: string; embed: string; fecha?: string
+  titulo: string; descripcion: string; embed: string; fecha?: string; anfitrion?: string
   /** Dirección de la portada elegida a mano, o null para quitarla. */
   portada?: string | null
 }
@@ -341,6 +341,7 @@ function Formulario({
   const [titulo, setTitulo] = useState(inicial?.titulo ?? "")
   const [descripcion, setDescripcion] = useState(inicial?.descripcion ?? "")
   const [fecha, setFecha] = useState(inicial?.fecha ?? hoy())
+  const [anfitrion, setAnfitrion] = useState(inicial?.anfitrion ?? "")
   const [embed, setEmbed] = useState(inicial?.embed ?? "")
 
   // Se interpreta mientras se escribe. `leerVturb` es una función pura: el
@@ -374,6 +375,9 @@ function Formulario({
           descripcion: descripcion.trim(),
           embed: embed.trim(),
           fecha,
+          // Siempre, también vacío: vaciarlo es cómo se le quita el anfitrión
+          // a una grabación que lo tenía mal puesto.
+          anfitrion: anfitrion.trim(),
           // Solo si se tocó: al editar el título de una grabación, su
           // portada no tiene por qué entrar en el guardado.
           ...(portada !== undefined ? { portada } : {}),
@@ -400,6 +404,24 @@ function Formulario({
             className={CAMPO}
           />
         </div>
+      </div>
+
+      <div>
+        <Rotulo>Anfitrión · opcional</Rotulo>
+        <input
+          value={anfitrion}
+          onChange={(e) => setAnfitrion(e.target.value)}
+          placeholder="Quién la sostuvo: «José», «José y Regi»…"
+          maxLength={120}
+          className={CAMPO}
+        />
+        {/* Se escribe igual en todas las que sean suyas: el filtro del archivo
+            agrupa por el texto exacto, así que «Jose» y «José» son dos
+            anfitriones distintos. */}
+        <p className="mt-1 text-[11px] text-[#6a6a85]">
+          Escríbelo siempre igual: el filtro del archivo agrupa por el nombre
+          exacto.
+        </p>
       </div>
 
       <div>

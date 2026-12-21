@@ -819,3 +819,47 @@
   }
   .grabacionEnlace:hover { transform: none; }
 }
+
+/* ── El próximo manda, los demás van detrás ────────────────────────────── */
+/* En una sola columna no hay nada que repartir, así que esto solo actúa donde
+   la lista tiene sitio para dos. */
+@media (min-width: 900px) {
+  .destacada {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Más bajo: el banner deja de ser un cartel y pasa a ser una franja, y la
+   descripción se va. Con seis tarjetas iguales había que leer seis fechas
+   para saber cuál era la siguiente. */
+.compacta .banner {
+  aspect-ratio: 16 / 4.5;
+}
+
+.compacta .titulo {
+  font-size: 1.02rem;
+}
+
+.compacta .desc {
+  display: none;
+}
+
+/* El destacado respira más que el resto. */
+.destacada .titulo {
+  font-size: clamp(1.25rem, 2.2vw, 1.6rem);
+}
+
+.selloProximo {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid rgba(217, 184, 102, 0.55);
+  border-radius: 999px;
+  background: rgba(217, 184, 102, 0.14);
+  color: var(--gold-soft, #e6cf95);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.6rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}

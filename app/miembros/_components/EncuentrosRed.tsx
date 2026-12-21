@@ -328,6 +328,20 @@ export function EncuentrosRed() {
     .filter((g) => !diasConEncuentro.has(g.fecha))
     .filter((g) => !diaSel || g.fecha === diaSel)
 
+  // ── Quién manda en la lista ──────────────────────────────────────────────
+  // El primero que todavía no ha pasado ocupa el sitio grande; los demás van
+  // detrás, más bajos. Con todas las tarjetas del mismo tamaño había que leer
+  // seis fechas para saber cuál es el siguiente.
+  const destacado = visibles.find((e) => !yaPaso(e.starts_at)) ?? null
+
+  // ¿Se le puede llamar «el próximo» sin mentir? Solo si no hay otro antes.
+  // `anterior` es lo más cercano por detrás de este mes: si cae en el futuro,
+  // es que hay un encuentro por venir en un mes anterior al que se está
+  // mirando, y entonces el destacado de aquí no es el próximo de nadie.
+  const esElProximoDeVerdad =
+    destacado !== null &&
+    (!anterior || new Date(anterior).getTime() <= Date.now())
+
   // La rejilla cuenta las dos cosas: un día con grabación es un día en que
   // pasó algo, y sin punto no habría forma de llegar a él.
   const paraLaRejilla = [
@@ -422,6 +436,7 @@ export function EncuentrosRed() {
                 // sigue contando qué pasó y quién fue; lo que no hace es
                 // invitarte a confirmar.
                 yaPaso(e.starts_at) ? styles.pasado : "",
+                e.id === destacado?.id ? styles.destacada : styles.compacta,
               ].filter(Boolean).join(" ")}
             >
               {/* El banner, si lo tiene. Sale a sangre por arriba —de ahí los
@@ -438,6 +453,11 @@ export function EncuentrosRed() {
                   <span className={styles.enLinea}><Video size={11} aria-hidden /> En línea</span>
                 ) : (
                   <span className={styles.presencial}><MapPin size={11} aria-hidden /> Presencial</span>
+                )}
+                {/* El sello va el primero de la fila: es lo que hay que ver
+                    antes que la modalidad o la cuenta atrás. */}
+                {e.id === destacado?.id && esElProximoDeVerdad && (
+                  <span className={styles.selloProximo}>Próximo encuentro</span>
                 )}
                 {faltan(e.starts_at) && <span className={styles.cuantoFalta}>{faltan(e.starts_at)}</span>}
                 {/* Dicho con palabras, no solo insinuado con un color más
