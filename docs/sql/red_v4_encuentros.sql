@@ -1,5 +1,5 @@
 -- ============================================================================
--- LA RED · VERTICAL 4 — ENCUENTROS PRESENCIALES    PREPARADA, NO EJECUTADA
+-- LA RED · VERTICAL 4 — ENCUENTROS PRESENCIALES         CORRIDA EL 20-12-2026
 -- ============================================================================
 -- Dos tablas nuevas: los encuentros y quién asiste. Más la función is_admin()
 -- que hasta ahora solo existía en el código de la aplicación.

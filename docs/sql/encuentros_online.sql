@@ -1,6 +1,6 @@
 -- ============================================================================
 -- ENCUENTROS EN LÍNEA — meditaciones globales y transmisiones en vivo
---                                                    [PENDIENTE DE EJECUTAR]
+--                                                       CORRIDA EL 20-12-2026
 -- ============================================================================
 --
 -- EL PROBLEMA
