@@ -85,12 +85,17 @@
   .pregunta { font-size: 2.3rem; }
 }
 
+/* `pre-line` respeta los saltos de línea de quien la escribe. El Pulso se
+   redacta por tiempos —una imagen, el contexto, cómo responder, hacia dónde
+   va— y sin esto los cuatro se fundían en un ladrillo de texto. El campo del
+   panel ya es un textarea: los saltos estaban ahí, solo se perdían al pintar. */
 .invitacion {
   margin: 0.8rem 0 0;
   max-width: 62ch;
   font-size: 0.9rem;
   line-height: 1.72;
   color: #b6bacd;
+  white-space: pre-line;
 }
 
 
