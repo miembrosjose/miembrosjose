@@ -1,0 +1,134 @@
+/* Subir el banner de un encuentro. Vive dentro del formulario de convocar, así
+   que hereda su ancho y no pone márgenes propios a los lados. */
+
+.bloque {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.etiqueta {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+}
+
+/* ── Sin imagen todavía ──────────────────────────────────────────────────── */
+.zona {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  /* La misma proporción con la que se va a ver después. Prometer apaisado y
+     enseñar un cuadrado hace que la gente suba retratos. */
+  aspect-ratio: 16 / 7;
+  padding: 1rem;
+  border: 1px dashed var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: rgba(109, 74, 155, 0.06);
+  color: var(--text-secondary);
+  font-family: var(--font-body);
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.zona:hover,
+.zona:focus-visible,
+.zonaEncima {
+  border-color: var(--accent-red);
+  background: rgba(109, 74, 155, 0.16);
+  color: var(--text-primary);
+}
+
+.zona:disabled {
+  cursor: progress;
+}
+
+.zonaTitulo {
+  font-size: 0.85rem;
+}
+
+.zonaPie {
+  max-width: 34ch;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+/* ── Ya hay imagen ───────────────────────────────────────────────────────── */
+.conImagen {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+.muestra {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 7;
+  object-fit: cover;
+}
+
+/* Los botones van ENCIMA de la imagen y no debajo: debajo empujaban hacia
+   abajo los campos del formulario y la fecha se iba fuera de la pantalla. */
+.sobreImagen {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  display: flex;
+  gap: 0.4rem;
+}
+
+.accionSobre {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid rgba(243, 246, 250, 0.2);
+  border-radius: var(--radius-md);
+  /* Fondo propio bien oscuro: encima de una foto clara, un botón traslúcido
+     no se lee. */
+  background: rgba(5, 5, 16, 0.82);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.accionSobre:hover,
+.accionSobre:focus-visible {
+  border-color: var(--accent-red-hover);
+  background: rgba(5, 5, 16, 0.95);
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 0.75rem;
+  color: #e8a0a0;
+}
+
+.gira {
+  animation: giraBanner 0.9s linear infinite;
+}
+
+@keyframes giraBanner {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zona,
+  .accionSobre {
+    transition: none;
+  }
+  .gira {
+    animation-duration: 2.4s;
+  }
+}

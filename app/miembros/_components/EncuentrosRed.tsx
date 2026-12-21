@@ -18,6 +18,7 @@ import Link from "next/link"
 import { useView } from "../_lib/view-context"
 import { CalendarioMes, claveDia } from "./CalendarioMes"
 import { AgregarACalendario } from "./AgregarACalendario"
+import { SubirBanner } from "./SubirBanner"
 import styles from "./encuentros-red.module.css"
 
 type Encuentro = {
@@ -30,6 +31,8 @@ type Encuentro = {
   cupo: number | null
   estado: "borrador" | "publicado" | "cancelado"
   modalidad: "online" | "presencial"
+  /** La imagen que lo anuncia. Null = la tarjeta dibuja su degradado. */
+  portada: string | null
   /** Solo llega a quien organiza, modera o confirmó asistencia. */
   enlace: string | null
   soy_organizador: boolean
@@ -280,6 +283,15 @@ export function EncuentrosRed() {
             <li className={styles.sinEseDia}>No hay ningún encuentro ese día.</li>
           ) : visibles.map((e) => (
             <li key={e.id} className={`${styles.card} ${e.estado === "cancelado" ? styles.cancelado : ""}`}>
+              {/* El banner, si lo tiene. Sale a sangre por arriba —de ahí los
+                  márgenes negativos— porque una imagen con un marco de relleno
+                  alrededor parece pegada encima de la tarjeta en vez de ser
+                  parte de ella. */}
+              {e.portada && (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img src={e.portada} alt="" className={styles.banner} />
+              )}
+
               <div className={styles.modalidad}>
                 {e.modalidad === "online" ? (
                   <span className={styles.enLinea}><Video size={11} aria-hidden /> En línea</span>
@@ -496,6 +508,7 @@ function Formulario({
   )
   const [fin, setFin] = useState(encuentro?.ends_at ? paraInput(encuentro.ends_at) : "")
   const [cupo, setCupo] = useState(encuentro?.cupo != null ? String(encuentro.cupo) : "")
+  const [portada, setPortada] = useState<string | null>(encuentro?.portada ?? null)
 
   // El campo no deja elegir nada anterior a ahora. Es una comodidad: la regla
   // de verdad la aplica el servidor, que no se fía del navegador.
@@ -545,6 +558,12 @@ function Formulario({
         // revalida contra el catálogo y de ella deriva el país.
         cuerpo.city_id = cityId
       }
+      // Solo si cambió. Mandarla siempre haría fallar cada guardado mientras
+      // la columna no exista en la base (encuentros_portada.sql sin correr):
+      // corregir la hora de un encuentro dejaría de funcionar por culpa de una
+      // imagen que nadie ha tocado.
+      if (portada !== (encuentro?.portada ?? null)) cuerpo.portada = portada
+
       if (editar) cuerpo.estado = publicar ? "publicado" : "borrador"
       else cuerpo.publicar = publicar
 
@@ -708,6 +727,9 @@ function Formulario({
           className={styles.input}
         />
       </label>
+
+      {/* Va después de la descripción: primero qué es esto, luego cómo se ve. */}
+      <SubirBanner actual={portada} onCambio={setPortada} />
 
       {enElPasado && <p className={styles.aviso}>Esa fecha ya pasó.</p>}
       {finAntes && <p className={styles.aviso}>El final no puede ser anterior al comienzo.</p>}

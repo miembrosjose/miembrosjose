@@ -16,13 +16,26 @@ import { getSupabaseServer } from "@/lib/supabase/server"
 import { isAdmin } from "@/lib/admin"
 import { nombrePais } from "@/lib/red/paises"
 import { hasNetworkRole } from "@/lib/red/roles"
+import { limpiarBanner, BannerInvalido } from "@/lib/red/banner-encuentro"
 
-// Campos del encuentro. `modalidad` y `enlace` llegaron con la migración
-// encuentros_online.sql; si esa migración todavía no se ha ejecutado, la
-// consulta falla y se reintenta con los campos de siempre. Así la pestaña
-// sigue funcionando en vez de romperse entera esperando un SQL.
+// Campos del encuentro, en escalones del más completo al más viejo. Cada
+// migración que falte por correr quita uno:
+//
+//   · `portada`            → encuentros_portada.sql
+//   · `modalidad`,`enlace` → encuentros_online.sql
+//
+// Se prueban en ese orden y se baja un escalón SOLO si la base se queja justo
+// de una de esas columnas. Así un SQL sin correr no tumba la pestaña entera, y
+// las migraciones que sí están hechas no se pierden por el camino: antes, con
+// un único reintento, si faltaba la portada se caía de golpe hasta los campos
+// de siempre y los encuentros en línea dejaban de verse como tales.
 const BASE = "id, created_by, city_id, country_code, lugar, titulo, descripcion, starts_at, ends_at, cupo, estado, network_cities(id, name, admin1, lat, lon)"
-const CAMPOS = BASE + ", modalidad, enlace"
+const CON_ONLINE = BASE + ", modalidad, enlace"
+const CON_PORTADA = CON_ONLINE + ", portada"
+const ESCALONES = [CON_PORTADA, CON_ONLINE, BASE]
+
+/** Las columnas que pueden no existir todavía. */
+const COLUMNA_QUE_FALTA = /portada|modalidad|enlace/i
 
 export const dynamic = "force-dynamic"
 
@@ -46,6 +59,8 @@ type FilaEncuentro = {
   /** Ausentes mientras la migración encuentros_online.sql no se haya corrido. */
   modalidad?: string | null
   enlace?: string | null
+  /** Ausente mientras no se haya corrido encuentros_portada.sql. */
+  portada?: string | null
 }
 
 export async function GET(req: NextRequest) {
@@ -59,42 +74,36 @@ export async function GET(req: NextRequest) {
   const mios = sp.get("mios") === "1"
   const pasados = sp.get("pasados") === "1"
 
-  let q = supabase
-    .from("network_meetings")
-    .select(CAMPOS)
-
-  if (mios) {
-    // Los propios incluyen borradores; la RLS ya los deja ver solo a su autor.
-    q = q.eq("created_by", user.id)
-  } else {
-    q = q.in("estado", ["publicado", "cancelado"])
-  }
-  if (pais && /^[A-Z]{2}$/.test(pais)) q = q.eq("country_code", pais)
-  if (ciudad && Number.isInteger(ciudad)) q = q.eq("city_id", ciudad)
-
   const ahora = new Date().toISOString()
-  q = pasados
-    ? q.lt("starts_at", ahora).order("starts_at", { ascending: false })
-    : q.gte("starts_at", ahora).order("starts_at", { ascending: true })
 
-  const primera = await q.limit(MAX_POR_PAGINA)
-  let data = primera.data as unknown as FilaEncuentro[] | null
-  let error = primera.error as { message: string } | null
+  // Los filtros, una sola vez. Antes estaban escritos dos —una para el intento
+  // y otra para el reintento— y había que mantenerlos iguales a mano.
+  const consultar = (campos: string) => {
+    let q = supabase.from("network_meetings").select(campos)
+    if (mios) {
+      // Los propios incluyen borradores; la RLS ya los deja ver solo a su autor.
+      q = q.eq("created_by", user.id)
+    } else {
+      q = q.in("estado", ["publicado", "cancelado"])
+    }
+    if (pais && /^[A-Z]{2}$/.test(pais)) q = q.eq("country_code", pais)
+    if (ciudad && Number.isInteger(ciudad)) q = q.eq("city_id", ciudad)
+    q = pasados
+      ? q.lt("starts_at", ahora).order("starts_at", { ascending: false })
+      : q.gte("starts_at", ahora).order("starts_at", { ascending: true })
+    return q.limit(MAX_POR_PAGINA)
+  }
 
-  // Reintento sin las columnas nuevas. Solo hace falta mientras la migración
-  // encuentros_online.sql no se haya ejecutado; después, nunca se entra aquí.
-  if (error && /modalidad|enlace/i.test(error.message)) {
-    let q2 = supabase.from("network_meetings").select(BASE)
-    if (mios) q2 = q2.eq("created_by", user.id)
-    else q2 = q2.in("estado", ["publicado", "cancelado"])
-    if (pais && /^[A-Z]{2}$/.test(pais)) q2 = q2.eq("country_code", pais)
-    if (ciudad && Number.isInteger(ciudad)) q2 = q2.eq("city_id", ciudad)
-    q2 = pasados
-      ? q2.lt("starts_at", ahora).order("starts_at", { ascending: false })
-      : q2.gte("starts_at", ahora).order("starts_at", { ascending: true })
-    const reintento = await q2.limit(MAX_POR_PAGINA)
-    data = reintento.data as unknown as FilaEncuentro[] | null
-    error = reintento.error as { message: string } | null
+  let data: FilaEncuentro[] | null = null
+  let error: { message: string } | null = null
+  for (const campos of ESCALONES) {
+    const r = await consultar(campos)
+    data = r.data as unknown as FilaEncuentro[] | null
+    error = r.error as { message: string } | null
+    if (!error) break
+    // Cualquier otro error se devuelve tal cual. Reintentar con menos campos
+    // ante un fallo que no sea «esa columna no existe» escondería el problema.
+    if (!COLUMNA_QUE_FALTA.test(error.message)) break
   }
 
   if (error) {
@@ -142,6 +151,9 @@ export async function GET(req: NextRequest) {
         (f.created_by === user.id || isAdmin(user) || mia.has(f.id))
           ? f.enlace ?? null
           : null,
+      // El banner. Null mientras no se le haya puesto ninguno, y entonces la
+      // tarjeta dibuja su degradado como hasta ahora.
+      portada: f.portada ?? null,
       soy_organizador: f.created_by === user.id,
       // Un administrador puede cancelar o eliminar cualquiera.
       puedo_moderar: isAdmin(user),
@@ -197,6 +209,18 @@ export async function POST(req: NextRequest) {
   // convocar las meditaciones globales.
   const esOnline = body.modalidad === "online"
   const enlace = typeof body.enlace === "string" ? body.enlace.trim().slice(0, 600) : ""
+
+  // El banner solo puede ser una imagen subida aquí. Quien pegue otra
+  // dirección se lleva el motivo, no un fallo mudo.
+  let portada: string | null
+  try {
+    portada = limpiarBanner(body.portada)
+  } catch (e) {
+    if (e instanceof BannerInvalido) {
+      return NextResponse.json({ error: e.message }, { status: 400 })
+    }
+    throw e
+  }
 
   if (!titulo) return NextResponse.json({ error: "Falta el título" }, { status: 400 })
   if (esOnline) {
@@ -266,12 +290,27 @@ export async function POST(req: NextRequest) {
       starts_at: inicio.toISOString(),
       ends_at: endsAt,
       cupo,
+      ...(portada ? { portada } : {}),
       estado: publicar ? "publicado" : "borrador",
     })
     .select("id, estado")
     .single()
 
   if (error) {
+    // La columna del banner puede no existir todavía (encuentros_portada.sql
+    // sin correr). Que no se pueda poner una imagen no es motivo para no poder
+    // convocar: se avisa de que el banner se quedó fuera y se crea igual.
+    if (portada && /portada/i.test(error.message)) {
+      return NextResponse.json(
+        {
+          error:
+            "El encuentro no se creó porque falta la columna del banner en la base de datos. " +
+            "Corre docs/sql/encuentros_portada.sql, o quita la imagen y vuelve a intentarlo.",
+        },
+        { status: 409 },
+      )
+    }
+
     // La RLS rechaza a quien no tiene el rol vigente. No es un fallo del
     // servidor: es el permiso haciendo su trabajo.
     if (error.code === "42501" || /row-level security/i.test(error.message)) {

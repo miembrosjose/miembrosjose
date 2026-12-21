@@ -646,3 +646,25 @@
   color: var(--text-muted);
   list-style: none;
 }
+
+/* ── El banner del encuentro ───────────────────────────────────────────── */
+/* Los márgenes negativos cancelan el relleno de .card para que la imagen
+   llegue hasta el borde. Van atados a mano a `padding: 1.15rem 1.2rem` de
+   .card: si ese relleno cambia, estos tres números cambian con él. */
+.banner {
+  display: block;
+  width: calc(100% + 2.4rem);
+  margin: -1.15rem -1.2rem 1rem;
+  aspect-ratio: 16 / 7;
+  object-fit: cover;
+  /* .card recorta con overflow:hidden, pero Safari no siempre respeta el
+     recorte de un hijo sobre el radio del padre: se le da el suyo arriba. */
+  border-radius: 15px 15px 0 0;
+}
+
+/* Un encuentro cancelado ya se apaga entero desde .cancelado; a la imagen hay
+   que decírselo aparte, porque la opacidad del texto no la alcanza igual. */
+.cancelado .banner {
+  filter: grayscale(0.7);
+  opacity: 0.5;
+}

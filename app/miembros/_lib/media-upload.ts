@@ -13,7 +13,18 @@ export type UploadResult = {
   contentType: string
 }
 
-export async function uploadMedia(file: File, kind: "seasons" | "feed" | "avatars" | "misc" = "seasons"): Promise<UploadResult> {
+/**
+ * Sube un archivo. `endpoint` existe porque no todo lo que se sube es cosa de
+ * administración: el banner de un encuentro también lo pone quien tiene la
+ * función de Organizador, y su ruta comprueba otro permiso. La conversión a
+ * WebP y el recorte de tamaño son los mismos en los dos casos, y no tenía
+ * sentido duplicarlos.
+ */
+export async function uploadMedia(
+  file: File,
+  kind: "seasons" | "feed" | "avatars" | "misc" = "seasons",
+  endpoint = "/api/admin/upload",
+): Promise<UploadResult> {
   let blob: Blob = file
   let name = file.name
   let contentType = file.type
@@ -30,7 +41,7 @@ export async function uploadMedia(file: File, kind: "seasons" | "feed" | "avatar
   formData.append("file", new File([blob], name, { type: contentType }))
   formData.append("kind", kind)
 
-  const res = await fetch("/api/admin/upload", {
+  const res = await fetch(endpoint, {
     method: "POST",
     credentials: "include",
     body: formData,

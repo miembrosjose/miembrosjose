@@ -18,6 +18,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getSupabaseServer } from "@/lib/supabase/server"
 import { getSupabaseAdmin } from "@/lib/supabase/admin"
 import { isAdmin } from "@/lib/admin"
+import { limpiarBanner, BannerInvalido } from "@/lib/red/banner-encuentro"
 
 export const dynamic = "force-dynamic"
 
@@ -128,6 +129,20 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     cambios.enlace = url
   }
 
+  // ── El banner ────────────────────────────────────────────────────────────
+  // Solo si viene en el cuerpo: guardar cualquier otro cambio no debe borrar
+  // la imagen por omisión. Un `null` explícito sí la quita.
+  if ("portada" in body) {
+    try {
+      cambios.portada = limpiarBanner(body.portada)
+    } catch (e) {
+      if (e instanceof BannerInvalido) {
+        return NextResponse.json({ error: e.message }, { status: 400 })
+      }
+      throw e
+    }
+  }
+
   // La ciudad se revalida contra el catálogo, igual que al crear: el país se
   // deriva de ella y nunca del cuerpo de la petición.
   if (body.city_id !== undefined) {
@@ -164,6 +179,18 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
       return NextResponse.json(
         { error: "No puedes editar este encuentro. Hace falta ser quien lo convocó y conservar la función de Organizador." },
         { status: 403 },
+      )
+    }
+    // La columna del banner puede no existir todavía. Decir «no se pudo
+    // actualizar» mandaría a buscar el fallo en el formulario, que está bien.
+    if ("portada" in cambios && /portada/i.test(error.message)) {
+      return NextResponse.json(
+        {
+          error:
+            "Falta la columna del banner en la base de datos. Corre " +
+            "docs/sql/encuentros_portada.sql, o guarda sin imagen.",
+        },
+        { status: 409 },
       )
     }
     console.error("[/api/red/encuentros/:id] PATCH", error.message)

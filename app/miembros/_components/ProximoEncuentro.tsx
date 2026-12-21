@@ -35,6 +35,8 @@ type Encuentro = {
   online: boolean
   enlace: string | null
   donde: string
+  /** La imagen que lo anuncia. Null = se dibuja el degradado de abajo. */
+  portada: string | null
   cupo: number | null
   confirmados: number
   miAsistencia: string | null
@@ -175,7 +177,15 @@ export function ProximoEncuentro({ onVerTodos }: { onVerTodos?: () => void }) {
           const entrarYa = e.online && e.enlace && esLaHora(e.empiezaEn)
           return (
             <article key={e.id} className={s.tarjeta}>
+              {/* Con banner se enseña el banner; sin él, el degradado de
+                  siempre. El degradado se queda de fondo también cuando hay
+                  imagen: mientras carga, el hueco tiene color en vez de ser un
+                  rectángulo negro. */}
               <div className={s.arte} style={{ background: FONDOS[e.id % FONDOS.length] }}>
+                {e.portada && (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img src={e.portada} alt="" className={s.banner} />
+                )}
                 <div className={s.etiquetas}>
                   <span className={e.online ? s.etiquetaOnline : s.etiquetaPresencial}>
                     {e.online ? <><Video size={11} /> En línea</> : <><MapPin size={11} /> Presencial</>}

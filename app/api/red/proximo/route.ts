@@ -31,6 +31,8 @@ type Fila = {
   cupo: number | null
   modalidad: string | null
   enlace: string | null
+  /** Ausente mientras no se haya corrido encuentros_portada.sql. */
+  portada?: string | null
   country_code: string | null
   network_cities: Ciudad | Ciudad[]
 }
@@ -42,13 +44,27 @@ export async function GET() {
 
   const ahora = new Date().toISOString()
 
-  const { data, error } = await supabase
-    .from("network_meetings")
-    .select("id, titulo, descripcion, starts_at, ends_at, lugar, cupo, modalidad, enlace, country_code, network_cities(name, admin1)")
-    .eq("estado", "publicado")
-    .gte("starts_at", ahora)
-    .order("starts_at", { ascending: true })
-    .limit(3)
+  // Dos juegos de campos. `portada` llega con encuentros_portada.sql; si esa
+  // migración no está corrida, se pide sin ella y los encuentros se anuncian
+  // igual, con su degradado. Antes aquí cualquier error devolvía la lista
+  // vacía, así que una columna por crear hacía DESAPARECER la sección entera
+  // de la portada — un SQL pendiente borraba el anuncio de los encuentros.
+  const CON_PORTADA = "id, titulo, descripcion, starts_at, ends_at, lugar, cupo, modalidad, enlace, portada, country_code, network_cities(name, admin1)"
+  const SIN_PORTADA = "id, titulo, descripcion, starts_at, ends_at, lugar, cupo, modalidad, enlace, country_code, network_cities(name, admin1)"
+
+  const pedir = (campos: string) =>
+    supabase
+      .from("network_meetings")
+      .select(campos)
+      .eq("estado", "publicado")
+      .gte("starts_at", ahora)
+      .order("starts_at", { ascending: true })
+      .limit(3)
+
+  let { data, error } = await pedir(CON_PORTADA)
+  if (error && /portada/i.test(error.message)) {
+    ;({ data, error } = await pedir(SIN_PORTADA))
+  }
 
   if (error) {
     // La columna `modalidad` puede no existir todavía si no se ha corrido la
@@ -96,6 +112,8 @@ export async function GET() {
           ? (f.lugar || "En línea")
           : [c?.name, c?.admin1].filter(Boolean).join(", ") || f.lugar || "",
         cupo: f.cupo,
+        // El banner. Sin él, la tarjeta dibuja su degradado como siempre.
+        portada: f.portada ?? null,
         confirmados: conteo.get(f.id) ?? 0,
         miAsistencia: mia.get(f.id) ?? null,
       }
