@@ -13,7 +13,7 @@
 // coordenadas propias.
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { CalendarPlus, MapPin, Users, Loader2, X, Check, Clock, Pencil, MessageCircle, ChevronDown, Video, Trash2, UserRound } from "lucide-react"
+import { CalendarPlus, MapPin, Users, Loader2, X, Check, Clock, Pencil, MessageCircle, ChevronDown, Video, Trash2, UserRound, Film } from "lucide-react"
 import Link from "next/link"
 import { useView } from "../_lib/view-context"
 import {
@@ -49,6 +49,39 @@ type Encuentro = {
   country: string
   asistentes: number
   mi_asistencia: "voy" | "quizas" | null
+}
+
+/**
+ * Una grabación del archivo, tal como la lee el calendario.
+ *
+ * El pasado NO se guarda dos veces. Los encuentros que ya ocurrieron viven en
+ * `network_recordings` —ahí está su fecha, su título y su portada— y el
+ * calendario los lee de allí. Copiarlos a `network_meetings` habría creado un
+ * duplicado que se separa del original en cuanto alguien corrige un título.
+ */
+type Grabacion = {
+  id: number
+  titulo: string
+  descripcion: string
+  /** AAAA-MM-DD, sin hora: una grabación tiene día, no hora. */
+  fecha: string
+  miniatura: string | null
+  estado: string
+}
+
+/**
+ * AAAA-MM-DD → «lunes, 15 de noviembre».
+ *
+ * Se parte a mano en vez de pasárselo a `new Date`: una cadena de solo fecha
+ * se interpreta como medianoche UTC, que en Ecuador es el día ANTERIOR a las
+ * siete de la tarde. Cada grabación saldría con un día de menos.
+ */
+function fechaDeDia(dia: string): string {
+  const [a, m, d] = dia.split("-").map(Number)
+  if (!a || !m || !d) return dia
+  return new Date(a, m - 1, d).toLocaleDateString("es-419", {
+    weekday: "long", day: "numeric", month: "long", year: "numeric",
+  })
 }
 
 type Asistente = {
@@ -109,6 +142,7 @@ const PASOS_ENCUENTRO = [
 
 export function EncuentrosRed() {
   const [encuentros, setEncuentros] = useState<Encuentro[]>([])
+  const [grabaciones, setGrabaciones] = useState<Grabacion[]>([])
   const [puedoConvocar, setPuedoConvocar] = useState(false)
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -145,27 +179,41 @@ export function EncuentrosRed() {
       // Los dos extremos del mes se calculan AQUÍ, en hora local, y se mandan
       // como instantes. El servidor adivinando el huso horario se equivocaría
       // en las primeras y últimas horas de cada mes para media América.
+      // Los instantes para los encuentros y los días sueltos para las
+      // grabaciones, que guardan fecha sin hora. Los dos se calculan aquí, en
+      // hora local: el servidor adivinando el huso desplazaría un día entero
+      // la primera y la última de cada mes.
       const params = new URLSearchParams({
         desde: primeroDelMes(mes).toISOString(),
         hasta: primeroDelSiguiente(mes).toISOString(),
+        dia_desde: claveDia(primeroDelMes(mes)),
+        dia_hasta: claveDia(primeroDelSiguiente(mes)),
       })
       const r = await fetch(`/api/red/encuentros?${params}`, { credentials: "include" })
       if (!r.ok) throw new Error("No se pudieron cargar los encuentros")
       const d = await r.json()
       setEncuentros(d.encuentros || [])
+      setGrabaciones(d.grabaciones || [])
       setPuedoConvocar(d.puedo_convocar === true)
       setSiguiente(d.siguiente ?? null)
       setAnterior(d.anterior ?? null)
       // Un día elegido en el mes anterior no existe en este.
       setDiaSel(null)
 
-      // Al entrar, si este mes está vacío pero hay algo más adelante, se abre
-      // allí. Quedarse en un diciembre vacío cuando lo próximo es en febrero
-      // obliga a pulsar la flecha a ciegas hasta dar con ello.
+      // Al entrar, si este mes está vacío se abre donde sí hay algo. Primero
+      // hacia delante, porque lo que viene importa más; si no hay nada por
+      // delante, hacia atrás, que es donde está la historia de una comunidad
+      // que todavía no ha convocado su próximo encuentro. Quedarse en un
+      // diciembre vacío obliga a pulsar la flecha a ciegas.
+      //
+      // Una sola vez: moverse solo mientras alguien navega desorienta.
       if (!yaSalto.current) {
         yaSalto.current = true
-        if ((d.encuentros || []).length === 0 && d.siguiente) {
-          const destino = new Date(d.siguiente)
+        const vacio =
+          (d.encuentros || []).length === 0 && (d.grabaciones || []).length === 0
+        const aDonde = d.siguiente ?? d.anterior
+        if (vacio && aDonde) {
+          const destino = new Date(aDonde)
           if (!Number.isNaN(destino.getTime())) setMes(primeroDelMes(destino))
         }
       }
@@ -261,6 +309,36 @@ export function EncuentrosRed() {
     (e) => !diaSel || claveDia(new Date(e.starts_at)) === diaSel,
   )
 
+  // ── El archivo y el calendario, emparejados por DÍA ──────────────────────
+  // No hay ninguna columna que una una grabación con su encuentro, así que se
+  // juntan por la fecha: lo que se grabó el día que hubo un encuentro es la
+  // grabación de ese encuentro. Para esta plataforma —un encuentro por día—
+  // es cierto. El día que haya dos encuentros distintos en la misma fecha,
+  // esto se queda corto y hará falta una columna `meeting_id` de verdad en
+  // network_recordings.
+  const diasConEncuentro = new Set(delMes.map((e) => claveDia(new Date(e.starts_at))))
+  const grabacionDelDia = (iso: string) =>
+    grabaciones.find((g) => g.fecha === claveDia(new Date(iso))) ?? null
+
+  // Las que NO caen en un día que ya tiene tarjeta de encuentro: esas se
+  // enseñan solas, porque si no el pasado del calendario estaría vacío. Las
+  // que sí coinciden aparecen como un enlace DENTRO de la tarjeta del
+  // encuentro, que es donde se entiende que son la misma cosa.
+  const grabacionesSueltas = grabaciones
+    .filter((g) => !diasConEncuentro.has(g.fecha))
+    .filter((g) => !diaSel || g.fecha === diaSel)
+
+  // La rejilla cuenta las dos cosas: un día con grabación es un día en que
+  // pasó algo, y sin punto no habría forma de llegar a él.
+  const paraLaRejilla = [
+    ...delMes.map((e) => ({ id: e.id, starts_at: e.starts_at })),
+    // Mediodía: cualquier hora del día vale para agrupar, y las doce no se
+    // escapa al día de al lado por mucho huso que haya.
+    ...grabaciones
+      .filter((g) => !diasConEncuentro.has(g.fecha))
+      .map((g) => ({ id: -g.id, starts_at: `${g.fecha}T12:00:00` })),
+  ]
+
   return (
     <div className={styles.wrap}>
       {puedoConvocar && (
@@ -281,7 +359,7 @@ export function EncuentrosRed() {
           único que explica para qué sirve esta pestaña. Con encuentros ya
           convocados era un bloque de texto permanente entre la gente y lo que
           venía a ver. */}
-      {!cargando && delMes.length === 0 && !siguiente && !anterior && (
+      {!cargando && delMes.length === 0 && grabaciones.length === 0 && !siguiente && !anterior && (
       <div className={styles.pasosRitual}>
         {PASOS_ENCUENTRO.map((x) => (
           <div key={x.n} className={styles.pasoRitual}>
@@ -306,7 +384,7 @@ export function EncuentrosRed() {
 
       {cargando ? (
         <p className={styles.cargando}><Loader2 size={14} className={styles.spin} /> Cargando encuentros…</p>
-      ) : delMes.length === 0 && !siguiente && !anterior ? (
+      ) : delMes.length === 0 && grabaciones.length === 0 && !siguiente && !anterior ? (
         /* Vacío de verdad: no hay nada en ningún mes. Si solo está vacío ESTE
            mes, no se corta la pantalla — la rejilla de abajo lo dice y ofrece
            saltar al mes donde sí hay algo. */
@@ -325,7 +403,7 @@ export function EncuentrosRed() {
           <CalendarioMes
             mes={mes}
             onMes={setMes}
-            eventos={delMes}
+            eventos={paraLaRejilla}
             diaSel={diaSel}
             onDia={setDiaSel}
             cargando={cargando}
@@ -334,11 +412,7 @@ export function EncuentrosRed() {
           />
 
           <ul className={styles.lista}>
-          {visibles.length === 0 ? (
-            <li className={styles.sinEseDia}>
-              {diaSel ? "No hay ningún encuentro ese día." : "Nada este mes."}
-            </li>
-          ) : visibles.map((e) => (
+          {visibles.map((e) => (
             <li
               key={e.id}
               className={[
@@ -464,6 +538,18 @@ export function EncuentrosRed() {
 
               {e.descripcion && <p className={styles.desc}>{e.descripcion}</p>}
 
+              {/* Si ese día se grabó algo, desde aquí se llega al vídeo. Es el
+                  enlace entre el calendario y el archivo, y va dentro de la
+                  tarjeta porque son la misma cosa vista dos veces. */}
+              {grabacionDelDia(e.starts_at) && (
+                <Link
+                  href={`/miembros/encuentro/${grabacionDelDia(e.starts_at)!.id}`}
+                  className={styles.verGrabacion}
+                >
+                  <Film size={13} aria-hidden /> Ver la grabación
+                </Link>
+              )}
+
               <button
                 type="button"
                 onClick={() => setVerAsistentes(verAsistentes === e.id ? null : e.id)}
@@ -545,6 +631,38 @@ export function EncuentrosRed() {
               )}
             </li>
           ))}
+
+          {/* Los días que solo dejaron grabación. Se pintan distinto a
+              propósito: no son una convocatoria —no tienen hora, ni cupo, ni
+              nadie apuntado— son lo que quedó. Pulsar lleva al vídeo. */}
+          {grabacionesSueltas.map((g) => (
+            <li key={`g${g.id}`} className={styles.grabacion}>
+              <Link href={`/miembros/encuentro/${g.id}`} className={styles.grabacionEnlace}>
+                {g.miniatura ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img src={g.miniatura} alt="" className={styles.grabacionMiniatura} />
+                ) : (
+                  <span className={styles.grabacionSinMiniatura} aria-hidden>
+                    <Film size={18} />
+                  </span>
+                )}
+                <span className={styles.grabacionTextos}>
+                  <span className={styles.grabacionSello}>
+                    Grabación
+                    {g.estado !== "publicado" && " · borrador"}
+                  </span>
+                  <span className={styles.grabacionTitulo}>{g.titulo}</span>
+                  <span className={styles.grabacionFecha}>{fechaDeDia(g.fecha)}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+
+          {visibles.length === 0 && grabacionesSueltas.length === 0 && (
+            <li className={styles.sinEseDia}>
+              {diaSel ? "No hay nada ese día." : "Nada este mes."}
+            </li>
+          )}
           </ul>
         </div>
       )}

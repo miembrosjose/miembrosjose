@@ -98,6 +98,18 @@ export async function GET(req: NextRequest) {
   const hasta = leerInstante(sp.get("hasta"))
   const hayVentana = desde !== null || hasta !== null
 
+  // Los mismos extremos pero como DÍAS sueltos (AAAA-MM-DD), que es como las
+  // grabaciones guardan su fecha: `network_recordings.fecha` es un date, sin
+  // hora. Vienen aparte y no se deducen de los instantes de arriba porque
+  // convertir un instante a día obliga a elegir un huso, y elegirlo mal
+  // desplaza un día entero la primera o la última grabación del mes.
+  const diaDesde = (sp.get("dia_desde") || "").match(/^\d{4}-\d{2}-\d{2}$/)
+    ? sp.get("dia_desde")!
+    : null
+  const diaHasta = (sp.get("dia_hasta") || "").match(/^\d{4}-\d{2}-\d{2}$/)
+    ? sp.get("dia_hasta")!
+    : null
+
   const ahora = new Date().toISOString()
 
   // Los filtros, una sola vez. Antes estaban escritos dos —una para el intento
@@ -148,15 +160,18 @@ export async function GET(req: NextRequest) {
   const filas = (data || []) as unknown as FilaEncuentro[]
 
   // ── Los vecinos de la ventana ────────────────────────────────────────────
-  // Un mes vacío no puede ser un callejón sin salida. Se mira cuándo es lo
-  // más cercano por delante y por detrás, y el calendario ofrece saltar allí
-  // en vez de dejar a la gente pulsando la flecha a ciegas.
+  // Un mes vacío no puede ser un callejón sin salida. Se mira qué es lo más
+  // cercano por delante y por detrás, y el calendario ofrece saltar allí en
+  // vez de dejar a la gente pulsando la flecha a ciegas.
   //
-  // Dos consultas de una fila cada una, solo cuando se pide un mes concreto.
+  // Se miran las DOS cosas: los encuentros convocados y el archivo de
+  // grabaciones. Mirando solo los encuentros, una plataforma cuya historia
+  // entera está en grabaciones pasadas abría en el mes actual vacío y sin
+  // ninguna pista de que hacia atrás hubiera algo.
   let siguiente: string | null = null
   let anterior: string | null = null
   if (hayVentana) {
-    const vecino = async (hacia: "adelante" | "atras") => {
+    const encuentroVecino = async (hacia: "adelante" | "atras") => {
       const tope = hacia === "adelante" ? hasta : desde
       if (!tope) return null
       let q = supabase
@@ -169,7 +184,44 @@ export async function GET(req: NextRequest) {
       const r = await q.limit(1).maybeSingle()
       return (r.data as { starts_at: string } | null)?.starts_at ?? null
     }
-    ;[siguiente, anterior] = await Promise.all([vecino("adelante"), vecino("atras")])
+
+    const grabacionVecina = async (hacia: "adelante" | "atras") => {
+      const tope = hacia === "adelante" ? diaHasta : diaDesde
+      if (!tope) return null
+      let q = supabase.from("network_recordings").select("fecha")
+      q = hacia === "adelante"
+        ? q.gte("fecha", tope).order("fecha", { ascending: true })
+        : q.lt("fecha", tope).order("fecha", { ascending: false })
+      const r = await q.limit(1).maybeSingle()
+      const fecha = (r.data as { fecha: string } | null)?.fecha
+      // Mediodía y no medianoche: el cliente lo convierte a mes, y una fecha
+      // suelta se interpreta como medianoche UTC, que en América es el día
+      // anterior — el día 1 de un mes saltaría al mes equivocado.
+      return fecha ? `${fecha}T12:00:00` : null
+    }
+
+    // El más cercano de los dos. Hacia delante, el menor; hacia atrás, el
+    // mayor. Si solo hay uno, ese.
+    const elMasCercano = (hacia: "adelante" | "atras", a: string | null, b: string | null) => {
+      if (!a) return b
+      if (!b) return a
+      const ta = new Date(a).getTime()
+      const tb = new Date(b).getTime()
+      if (!Number.isFinite(ta)) return b
+      if (!Number.isFinite(tb)) return a
+      return hacia === "adelante"
+        ? (ta <= tb ? a : b)
+        : (ta >= tb ? a : b)
+    }
+
+    const [encA, grabA, encB, grabB] = await Promise.all([
+      encuentroVecino("adelante"),
+      grabacionVecina("adelante"),
+      encuentroVecino("atras"),
+      grabacionVecina("atras"),
+    ])
+    siguiente = elMasCercano("adelante", encA, grabA)
+    anterior = elMasCercano("atras", encB, grabB)
   }
 
   // Asistencia de todos los encuentros de la página, en una sola consulta: uno
@@ -188,7 +240,47 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  // ── LAS GRABACIONES DE ESE MES ───────────────────────────────────────────
+  // El pasado del calendario NO se guarda dos veces. Los encuentros que ya
+  // ocurrieron están en `network_recordings` —ahí es donde vive su fecha, su
+  // título y su portada— y el calendario los LEE de allí en vez de tener una
+  // copia propia que se iría separando del original en cuanto alguien
+  // corrigiera un título.
+  //
+  // Se devuelven en su propia lista y no mezcladas con los encuentros: son
+  // otra cosa (tienen vídeo y no tienen asistentes) y la pantalla las pinta
+  // distinto. Mezclarlas aquí obligaría a inventarles los campos que no
+  // tienen.
+  //
+  // La RLS decide qué sale: lo publicado para toda la Red, y los borradores
+  // solo para administración. Por eso aquí no se filtra por estado.
+  const grabaciones: Array<{
+    id: number
+    titulo: string
+    descripcion: string
+    fecha: string
+    miniatura: string | null
+    estado: string
+  }> = []
+  if (diaDesde && diaHasta) {
+    const g = await supabase
+      .from("network_recordings")
+      .select("id, titulo, descripcion, fecha, miniatura, estado")
+      .gte("fecha", diaDesde)
+      .lt("fecha", diaHasta)
+      .order("fecha", { ascending: true })
+      .limit(MAX_POR_PAGINA)
+    if (g.error) {
+      // Que falle el archivo no puede tumbar el calendario: se queda sin la
+      // parte de atrás y lo de delante sigue funcionando.
+      console.error("[/api/red/encuentros] grabaciones", g.error.message)
+    } else {
+      for (const r of (g.data || []) as typeof grabaciones) grabaciones.push(r)
+    }
+  }
+
   return NextResponse.json({
+    grabaciones,
     encuentros: filas.map((f) => ({
       id: f.id,
       titulo: f.titulo,
