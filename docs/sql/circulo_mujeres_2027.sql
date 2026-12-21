@@ -34,11 +34,14 @@
 --     update public.network_meetings set estado = 'publicado'
 --     where titulo = 'Círculo de Mujeres' and starts_at >= '2027-01-01';
 --
--- ANTES DE CORRERLO: PON TU CORREO
---   Abajo, en la línea que dice CORREO. Es el correo con el que entras a Los
---   144000, y sirve solo para que los encuentros queden convocados a tu nombre
---   —así puedes editarlos desde el panel—. Si no coincide con ninguna cuenta,
---   el archivo se para y no inserta nada.
+-- A NOMBRE DE QUIÉN QUEDAN
+--   No hace falta tocar nada: si dejas el correo como está, los convoca la
+--   cuenta de administración más antigua y te dice cuál usó. Ese nombre no se
+--   muestra en ninguna parte de la plataforma —solo decide quién puede
+--   editarlos sin ser admin—, así que da casi igual cuál sea.
+--
+--   Si prefieres que queden a nombre de otra cuenta, escribe su correo abajo.
+--   Si ese correo no existe, el archivo se para y no inserta nada.
 --
 -- SE PUEDE CORRER DOS VECES
 --   No duplica: cada fila solo entra si no hay ya un «Círculo de Mujeres» a esa
@@ -54,23 +57,40 @@
 
 do $$
 declare
-  -- ⬇⬇⬇  PON AQUÍ TU CORREO  ⬇⬇⬇
-  correo    text := 'CORREO@EJEMPLO.COM';
-  -- ⬆⬆⬆
+  -- Opcional. Déjalo vacío y lo resuelve solo.
+  correo    text := '';
 
   quien     uuid;
+  usado     text;
   provisional constant text := 'https://los144000.com/miembros/red#encuentros';
   puestos   int := 0;
   f         timestamptz;
 begin
-  select u.id into quien
-  from auth.users u
-  where lower(u.email) = lower(btrim(correo));
+  if btrim(coalesce(correo, '')) = '' then
+    -- Sin correo escrito: la cuenta de administración más antigua.
+    select u.id, u.email into quien, usado
+    from public.profiles p
+    join auth.users u on u.id = p.id
+    where p.is_admin
+    order by u.created_at
+    limit 1;
 
-  if quien is null then
-    raise exception
-      'No hay ninguna cuenta con el correo %. Corrige la línea del correo y vuelve a correr el archivo. No se insertó nada.',
-      correo;
+    if quien is null then
+      raise exception
+        'No hay ninguna cuenta de administración en profiles.is_admin. No se insertó nada.';
+    end if;
+
+    raise notice 'Quedan convocados por %, la cuenta de administración más antigua.', usado;
+  else
+    select u.id into quien
+    from auth.users u
+    where lower(u.email) = lower(btrim(correo));
+
+    if quien is null then
+      raise exception
+        'No hay ninguna cuenta con el correo %. Corrígelo o déjalo vacío para que lo resuelva solo. No se insertó nada.',
+        correo;
+    end if;
   end if;
 
   foreach f in array array[
