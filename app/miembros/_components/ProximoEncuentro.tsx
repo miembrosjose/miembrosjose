@@ -22,7 +22,7 @@
 // sale a partir de uno: "0 asistirán" espanta.
 
 import { useCallback, useEffect, useState } from "react"
-import { CalendarDays, Check, Clock, MapPin, Radio, Video } from "lucide-react"
+import { CalendarDays, Check, Clock, MapPin, Radio, Video, UserRound } from "lucide-react"
 import { AgregarACalendario } from "./AgregarACalendario"
 import s from "./proximo-encuentro.module.css"
 
@@ -37,6 +37,8 @@ type Encuentro = {
   donde: string
   /** La imagen que lo anuncia. Null = se dibuja el degradado de abajo. */
   portada: string | null
+  /** Quién lo sostiene. */
+  anfitrion: string | null
   cupo: number | null
   confirmados: number
   miAsistencia: string | null
@@ -199,6 +201,15 @@ export function ProximoEncuentro({ onVerTodos }: { onVerTodos?: () => void }) {
               <div className={s.cuerpo}>
                 <h3 className={s.tarjetaTitulo}>{e.titulo}</h3>
 
+                {/* Con quién, antes que cuándo: en una tarjeta de anuncio es
+                    lo que decide si se sigue leyendo. */}
+                {e.anfitrion && (
+                  <p className={s.anfitrion}>
+                    <UserRound size={13} aria-hidden />
+                    <span>Con {e.anfitrion}</span>
+                  </p>
+                )}
+
                 <p className={s.dato}>
                   <CalendarDays size={14} aria-hidden />
                   <span>{fecha(e.empiezaEn)} · {hora(e.empiezaEn)}</span>
@@ -239,6 +250,7 @@ export function ProximoEncuentro({ onVerTodos }: { onVerTodos?: () => void }) {
                     id={e.id}
                     titulo={e.titulo}
                     descripcion={e.descripcion}
+                    anfitrion={e.anfitrion}
                     lugar={e.donde}
                     starts_at={e.empiezaEn}
                     ends_at={e.terminaEn}

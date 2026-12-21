@@ -33,6 +33,8 @@ type Props = {
   descripcion?: string | null
   /** El sitio, o la plataforma si es en línea. */
   lugar?: string | null
+  /** Quién lo sostiene. Va al principio de la descripción de la cita. */
+  anfitrion?: string | null
   starts_at: string
   ends_at?: string | null
   /** Solo llega a quien organiza, modera o va. Si es null, no se incluye. */
@@ -43,7 +45,7 @@ type Props = {
 }
 
 export function AgregarACalendario({
-  id, titulo, descripcion, lugar, starts_at, ends_at, enlace, cancelado, compacto,
+  id, titulo, descripcion, anfitrion, lugar, starts_at, ends_at, enlace, cancelado, compacto,
 }: Props) {
   const [abierto, setAbierto] = useState(false)
   const [hecho, setHecho] = useState(false)
@@ -72,7 +74,11 @@ export function AgregarACalendario({
   const evento: EventoCalendario = {
     uid: `encuentro-${id}@los144000`,
     titulo,
-    descripcion: descripcion || "",
+    // El anfitrión el primero: es lo que se lee en la notificación del móvil
+    // cuando salta el aviso. El .ics que hace el servidor lo compone igual.
+    descripcion: [anfitrion ? `Con ${anfitrion}.` : "", descripcion || ""]
+      .filter(Boolean)
+      .join("\n\n"),
     lugar: lugar || "",
     url: enlace || null,
     inicio,

@@ -58,6 +58,12 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   }
   if (typeof body.descripcion === "string") cambios.descripcion = body.descripcion.trim().slice(0, 4000)
   if (typeof body.lugar === "string") cambios.lugar = body.lugar.trim().slice(0, 300)
+  // Quien lo sostiene. Vacío lo deja a null y la tarjeta deja de decir con
+  // quién es, que es distinto de no haberlo tocado nunca.
+  if (typeof body.anfitrion === "string") {
+    const a = body.anfitrion.trim().slice(0, 120)
+    cambios.anfitrion = a || null
+  }
 
   if (typeof body.starts_at === "string") {
     const d = new Date(body.starts_at)
@@ -183,6 +189,16 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     }
     // La columna del banner puede no existir todavía. Decir «no se pudo
     // actualizar» mandaría a buscar el fallo en el formulario, que está bien.
+    if ("anfitrion" in cambios && /anfitrion/i.test(error.message)) {
+      return NextResponse.json(
+        {
+          error:
+            "Falta la columna del anfitrión en la base de datos. Corre " +
+            "docs/sql/encuentros_anfitrion.sql, o borra ese campo y guarda.",
+        },
+        { status: 409 },
+      )
+    }
     if ("portada" in cambios && /portada/i.test(error.message)) {
       return NextResponse.json(
         {

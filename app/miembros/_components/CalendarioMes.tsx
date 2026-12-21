@@ -1,23 +1,26 @@
 "use client"
 
-// EL CALENDARIO DEL MES — la rejilla que convierte una lista de encuentros en
-// algo que se lee de un vistazo.
+// EL CALENDARIO DEL MES — la rejilla, y el único control del tiempo que hay.
 //
-// No pide nada al servidor: se dibuja con los encuentros que la pestaña ya ha
-// cargado. Por eso un mes sin encuentros aparece vacío y lo dice, en vez de
-// fingir que está cargando algo.
+// Antes esta rejilla convivía con un interruptor de «Próximos / Ya ocurridos»,
+// y eran dos formas de decir cuándo peleando entre sí: con «Próximos» puesto,
+// retroceder un mes enseñaba la rejilla vacía aunque ese mes SÍ hubiera tenido
+// encuentros. Mentía. Ahora el mes que se está mirando es lo que manda, y la
+// pestaña pide al servidor justo ese mes.
+//
+// El mes vive FUERA de este componente, en quien lo usa: es él quien tiene que
+// pedir los datos cuando cambia, así que no puede enterarse después.
 //
 // LA SEMANA EMPIEZA EN LUNES. `Date.getDay()` cuenta desde el domingo, que es
 // la convención de Estados Unidos; en español la semana empieza el lunes y ver
-// el domingo a la izquierda desorienta. De ahí el `(dia + 6) % 7` que aparece
-// dos veces aquí.
+// el domingo a la izquierda desorienta. De ahí el `(dia + 6) % 7`.
 //
 // LAS FECHAS SE AGRUPAN EN HORA LOCAL, no en UTC. Un encuentro a las 20:00 en
 // Ecuador es la una de la madrugada del día siguiente en UTC: agrupando por
-// UTC aparecería en la casilla equivocada para casi toda América.
+// UTC caería en la casilla equivocada para casi toda América.
 
-import { useMemo, useState } from "react"
-import { ChevronLeft, ChevronRight } from "lucide-react"
+import { useMemo } from "react"
+import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react"
 import styles from "./calendario-mes.module.css"
 
 type EventoMinimo = {
@@ -35,31 +38,51 @@ export function claveDia(d: Date): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
 
+/** El primer instante de ese mes, en hora local. */
+export function primeroDelMes(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth(), 1)
+}
+
+/** El primer instante del mes SIGUIENTE. Se usa como tope abierto. */
+export function primeroDelSiguiente(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth() + 1, 1)
+}
+
+/** «febrero de 2027», con la inicial en mayúscula. */
+export function nombreDelMes(d: Date): string {
+  const t = d.toLocaleDateString("es-419", { month: "long", year: "numeric" })
+  return t.charAt(0).toUpperCase() + t.slice(1)
+}
+
+/** Solo el nombre del mes, para los botones de salto: «Ir a febrero». */
+function soloMes(d: Date): string {
+  return d.toLocaleDateString("es-419", { month: "long" })
+}
+
 export function CalendarioMes({
+  mes,
+  onMes,
   eventos,
   diaSel,
   onDia,
+  cargando,
+  siguiente,
+  anterior,
 }: {
+  /** Primer día del mes que se está mirando. */
+  mes: Date
+  onMes: (nuevo: Date) => void
+  /** Los encuentros DE ESE MES, ya cargados. */
   eventos: EventoMinimo[]
   diaSel: string | null
   onDia: (dia: string | null) => void
+  cargando?: boolean
+  /** Cuándo es el encuentro más cercano por delante del mes, si hay alguno. */
+  siguiente?: string | null
+  /** Y por detrás. */
+  anterior?: string | null
 }) {
-  // Se abre en el mes del primer encuentro que haya, no siempre en el actual:
-  // si lo próximo es en febrero, abrir en diciembre enseña una rejilla vacía y
-  // obliga a buscar.
-  const primerMes = useMemo(() => {
-    const fechas = eventos
-      .map((e) => new Date(e.starts_at))
-      .filter((d) => !Number.isNaN(d.getTime()))
-      .sort((a, b) => a.getTime() - b.getTime())
-    const base = fechas[0] ?? new Date()
-    return new Date(base.getFullYear(), base.getMonth(), 1)
-  }, [eventos])
-
-  const [mesManual, setMesManual] = useState<Date | null>(null)
-  const mes = mesManual ?? primerMes
-
-  // Cuántos encuentros cae cada día. Se recalcula solo cuando cambia la lista.
+  // Cuántos encuentros cae cada día.
   const porDia = useMemo(() => {
     const m = new Map<string, number>()
     for (const e of eventos) {
@@ -77,15 +100,20 @@ export function CalendarioMes({
   const huecoInicial = (new Date(anio, numMes, 1).getDay() + 6) % 7
   const hoy = claveDia(new Date())
 
-  const nombreMes = mes.toLocaleDateString("es-419", { month: "long", year: "numeric" })
-  const enEsteMes = Array.from({ length: diasDelMes }, (_, i) =>
-    porDia.get(claveDia(new Date(anio, numMes, i + 1))) || 0,
-  ).reduce((a, b) => a + b, 0)
-
   const mover = (delta: number) => {
-    setMesManual(new Date(anio, numMes + delta, 1))
+    onMes(new Date(anio, numMes + delta, 1))
     onDia(null)
   }
+
+  const saltarA = (iso: string) => {
+    const d = new Date(iso)
+    if (Number.isNaN(d.getTime())) return
+    onMes(primeroDelMes(d))
+    onDia(null)
+  }
+
+  const fechaSiguiente = siguiente ? new Date(siguiente) : null
+  const fechaAnterior = anterior ? new Date(anterior) : null
 
   return (
     <div className={styles.cal}>
@@ -98,10 +126,9 @@ export function CalendarioMes({
         >
           <ChevronLeft size={16} aria-hidden />
         </button>
-        {/* La primera letra en mayúscula: toLocaleDateString devuelve
-            "diciembre de 2026" en minúscula. */}
         <h4 className={styles.mes} aria-live="polite">
-          {nombreMes.charAt(0).toUpperCase() + nombreMes.slice(1)}
+          {nombreDelMes(mes)}
+          {cargando && <Loader2 size={13} className={styles.gira} aria-hidden />}
         </h4>
         <button
           type="button"
@@ -119,7 +146,7 @@ export function CalendarioMes({
         ))}
       </div>
 
-      <div className={styles.rejilla} role="grid" aria-label={`Encuentros de ${nombreMes}`}>
+      <div className={styles.rejilla} role="grid" aria-label={`Encuentros de ${nombreDelMes(mes)}`}>
         {Array.from({ length: huecoInicial }, (_, i) => (
           <span key={`hueco${i}`} className={styles.hueco} aria-hidden />
         ))}
@@ -163,16 +190,33 @@ export function CalendarioMes({
         })}
       </div>
 
-      {enEsteMes === 0 ? (
-        <p className={styles.pie}>No hay nada convocado en este mes.</p>
+      {/* Un mes vacío no puede ser un callejón sin salida: se dice que no hay
+          nada y se ofrece saltar a donde sí lo hay, en vez de dejar a la gente
+          pulsando la flecha a ciegas mes tras mes. */}
+      {eventos.length === 0 && !cargando ? (
+        <div className={styles.vacioMes}>
+          <p className={styles.pie}>Nada en {soloMes(mes)}.</p>
+          {(fechaAnterior || fechaSiguiente) && (
+            <div className={styles.saltos}>
+              {fechaAnterior && (
+                <button type="button" onClick={() => saltarA(anterior!)} className={styles.salto}>
+                  ← {nombreDelMes(fechaAnterior)}
+                </button>
+              )}
+              {fechaSiguiente && (
+                <button type="button" onClick={() => saltarA(siguiente!)} className={styles.salto}>
+                  {nombreDelMes(fechaSiguiente)} →
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       ) : diaSel ? (
         <button type="button" onClick={() => onDia(null)} className={styles.quitarFiltro}>
-          Ver todo el mes
+          Ver el mes entero
         </button>
       ) : (
-        <p className={styles.pie}>
-          Pulsa un día con punto para ver solo sus encuentros.
-        </p>
+        <p className={styles.pie}>Pulsa un día con punto para ver solo ese día.</p>
       )}
     </div>
   )

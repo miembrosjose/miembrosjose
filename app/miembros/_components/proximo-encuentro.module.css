@@ -303,3 +303,15 @@
 .etiquetas {
   z-index: 1;
 }
+
+/* Con quién. Más presente que .dato: en una tarjeta de anuncio, el anfitrión
+   es media razón para ir, no un dato de ficha. */
+.anfitrion {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.1rem 0 0.35rem;
+  font-family: var(--font-body);
+  font-size: 0.86rem;
+  color: var(--gold-soft, #e6cf95);
+}

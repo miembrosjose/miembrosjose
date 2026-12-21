@@ -21,21 +21,23 @@ import { limpiarBanner, BannerInvalido } from "@/lib/red/banner-encuentro"
 // Campos del encuentro, en escalones del más completo al más viejo. Cada
 // migración que falte por correr quita uno:
 //
+//   · `anfitrion`          → encuentros_anfitrion.sql
 //   · `portada`            → encuentros_portada.sql
 //   · `modalidad`,`enlace` → encuentros_online.sql
 //
-// Se prueban en ese orden y se baja un escalón SOLO si la base se queja justo
-// de una de esas columnas. Así un SQL sin correr no tumba la pestaña entera, y
-// las migraciones que sí están hechas no se pierden por el camino: antes, con
-// un único reintento, si faltaba la portada se caía de golpe hasta los campos
-// de siempre y los encuentros en línea dejaban de verse como tales.
+// Se prueban del más completo al más viejo y se baja un escalón SOLO si la
+// base se queja justo de una de esas columnas. Así un SQL recién desplegado y
+// todavía sin correr no tumba la pestaña entera, y las migraciones que sí
+// están hechas no se pierden por el camino.
 const BASE = "id, created_by, city_id, country_code, lugar, titulo, descripcion, starts_at, ends_at, cupo, estado, network_cities(id, name, admin1, lat, lon)"
-const CON_ONLINE = BASE + ", modalidad, enlace"
-const CON_PORTADA = CON_ONLINE + ", portada"
-const ESCALONES = [CON_PORTADA, CON_ONLINE, BASE]
+
+// En el orden en que se añadieron. Se quita el último cada vez, así que el
+// último de esta lista es el primero en caer.
+const EXTRAS = [", modalidad, enlace", ", portada", ", anfitrion"]
+const ESCALONES = EXTRAS.map((_, i) => BASE + EXTRAS.slice(0, EXTRAS.length - i).join("")).concat(BASE)
 
 /** Las columnas que pueden no existir todavía. */
-const COLUMNA_QUE_FALTA = /portada|modalidad|enlace/i
+const COLUMNA_QUE_FALTA = /anfitrion|portada|modalidad|enlace/i
 
 export const dynamic = "force-dynamic"
 
@@ -61,6 +63,15 @@ type FilaEncuentro = {
   enlace?: string | null
   /** Ausente mientras no se haya corrido encuentros_portada.sql. */
   portada?: string | null
+  /** Ausente mientras no se haya corrido encuentros_anfitrion.sql. */
+  anfitrion?: string | null
+}
+
+/** Primer instante del mes siguiente a una fecha, en UTC. Para los topes. */
+function leerInstante(v: string | null): string | null {
+  if (!v) return null
+  const d = new Date(v)
+  return Number.isNaN(d.getTime()) ? null : d.toISOString()
 }
 
 export async function GET(req: NextRequest) {
@@ -74,6 +85,19 @@ export async function GET(req: NextRequest) {
   const mios = sp.get("mios") === "1"
   const pasados = sp.get("pasados") === "1"
 
+  // ── La ventana de tiempo ─────────────────────────────────────────────────
+  // El calendario pide un MES concreto, y manda sus dos extremos ya calculados
+  // en vez de mandar "2027-02". Es a propósito: el mes de febrero empieza y
+  // acaba en instantes distintos según dónde esté quien mira, y el navegador
+  // sabe su huso horario. El servidor adivinándolo se equivocaría en las
+  // primeras y últimas horas de cada mes para media América.
+  //
+  // Sin ventana, se mantiene lo de antes —los próximos, o los pasados— para
+  // que cualquier otra cosa que llame a esta ruta siga funcionando igual.
+  const desde = leerInstante(sp.get("desde"))
+  const hasta = leerInstante(sp.get("hasta"))
+  const hayVentana = desde !== null || hasta !== null
+
   const ahora = new Date().toISOString()
 
   // Los filtros, una sola vez. Antes estaban escritos dos —una para el intento
@@ -81,16 +105,26 @@ export async function GET(req: NextRequest) {
   const consultar = (campos: string) => {
     let q = supabase.from("network_meetings").select(campos)
     if (mios) {
-      // Los propios incluyen borradores; la RLS ya los deja ver solo a su autor.
       q = q.eq("created_by", user.id)
     } else {
-      q = q.in("estado", ["publicado", "cancelado"])
+      // Lo publicado y lo cancelado, MÁS lo propio. Los borradores de uno
+      // tienen que salir en su calendario: antes se guardaba un encuentro como
+      // borrador y desaparecía de la pantalla, porque este filtro solo dejaba
+      // pasar lo publicado. La RLS sigue siendo la que impide ver los ajenos.
+      q = q.or(`estado.in.(publicado,cancelado),created_by.eq.${user.id}`)
     }
     if (pais && /^[A-Z]{2}$/.test(pais)) q = q.eq("country_code", pais)
     if (ciudad && Number.isInteger(ciudad)) q = q.eq("city_id", ciudad)
-    q = pasados
-      ? q.lt("starts_at", ahora).order("starts_at", { ascending: false })
-      : q.gte("starts_at", ahora).order("starts_at", { ascending: true })
+
+    if (hayVentana) {
+      if (desde) q = q.gte("starts_at", desde)
+      if (hasta) q = q.lt("starts_at", hasta)
+      q = q.order("starts_at", { ascending: true })
+    } else {
+      q = pasados
+        ? q.lt("starts_at", ahora).order("starts_at", { ascending: false })
+        : q.gte("starts_at", ahora).order("starts_at", { ascending: true })
+    }
     return q.limit(MAX_POR_PAGINA)
   }
 
@@ -112,6 +146,31 @@ export async function GET(req: NextRequest) {
   }
 
   const filas = (data || []) as unknown as FilaEncuentro[]
+
+  // ── Los vecinos de la ventana ────────────────────────────────────────────
+  // Un mes vacío no puede ser un callejón sin salida. Se mira cuándo es lo
+  // más cercano por delante y por detrás, y el calendario ofrece saltar allí
+  // en vez de dejar a la gente pulsando la flecha a ciegas.
+  //
+  // Dos consultas de una fila cada una, solo cuando se pide un mes concreto.
+  let siguiente: string | null = null
+  let anterior: string | null = null
+  if (hayVentana) {
+    const vecino = async (hacia: "adelante" | "atras") => {
+      const tope = hacia === "adelante" ? hasta : desde
+      if (!tope) return null
+      let q = supabase
+        .from("network_meetings")
+        .select("starts_at")
+        .or(`estado.in.(publicado,cancelado),created_by.eq.${user.id}`)
+      q = hacia === "adelante"
+        ? q.gte("starts_at", tope).order("starts_at", { ascending: true })
+        : q.lt("starts_at", tope).order("starts_at", { ascending: false })
+      const r = await q.limit(1).maybeSingle()
+      return (r.data as { starts_at: string } | null)?.starts_at ?? null
+    }
+    ;[siguiente, anterior] = await Promise.all([vecino("adelante"), vecino("atras")])
+  }
 
   // Asistencia de todos los encuentros de la página, en una sola consulta: uno
   // por encuentro sería N+1.
@@ -154,6 +213,8 @@ export async function GET(req: NextRequest) {
       // El banner. Null mientras no se le haya puesto ninguno, y entonces la
       // tarjeta dibuja su degradado como hasta ahora.
       portada: f.portada ?? null,
+      // Quién lo sostiene. No es `created_by`: ese es quien lo dio de alta.
+      anfitrion: f.anfitrion ?? null,
       soy_organizador: f.created_by === user.id,
       // Un administrador puede cancelar o eliminar cualquiera.
       puedo_moderar: isAdmin(user),
@@ -172,6 +233,9 @@ export async function GET(req: NextRequest) {
       mi_asistencia: mia.get(f.id) || null,
     })),
     total: filas.length,
+    // Solo con ventana. Sin ella son null y el cliente no los mira.
+    siguiente,
+    anterior,
     // Para que la interfaz sepa si mostrar el botón de convocar. El permiso de
     // verdad no es este: es la policy de INSERT.
     //
@@ -203,6 +267,9 @@ export async function POST(req: NextRequest) {
   const endsAt = typeof body.ends_at === "string" && body.ends_at ? body.ends_at : null
   const cupo = body.cupo === null || body.cupo === undefined || body.cupo === "" ? null : Number(body.cupo)
   const publicar = body.publicar === true
+  // Un nombre a mano, no una cuenta: el anfitrión puede ser alguien de fuera,
+  // o dos personas. Ver docs/sql/encuentros_anfitrion.sql.
+  const anfitrion = typeof body.anfitrion === "string" ? body.anfitrion.trim().slice(0, 120) : ""
 
   // Un encuentro en línea no ocurre en ninguna ciudad: ocurre en un enlace.
   // Hasta ahora el modelo solo admitía presenciales, y por eso no se podían
@@ -291,6 +358,7 @@ export async function POST(req: NextRequest) {
       ends_at: endsAt,
       cupo,
       ...(portada ? { portada } : {}),
+      ...(anfitrion ? { anfitrion } : {}),
       estado: publicar ? "publicado" : "borrador",
     })
     .select("id, estado")
@@ -306,6 +374,16 @@ export async function POST(req: NextRequest) {
           error:
             "El encuentro no se creó porque falta la columna del banner en la base de datos. " +
             "Corre docs/sql/encuentros_portada.sql, o quita la imagen y vuelve a intentarlo.",
+        },
+        { status: 409 },
+      )
+    }
+    if (anfitrion && /anfitrion/i.test(error.message)) {
+      return NextResponse.json(
+        {
+          error:
+            "El encuentro no se creó porque falta la columna del anfitrión en la base de datos. " +
+            "Corre docs/sql/encuentros_anfitrion.sql, o borra ese campo y vuelve a intentarlo.",
         },
         { status: 409 },
       )

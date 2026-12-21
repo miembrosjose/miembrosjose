@@ -12,11 +12,16 @@
 // texto libre pensado para un sitio público. No se geocodifica ni se guardan
 // coordenadas propias.
 
-import { useCallback, useEffect, useState } from "react"
-import { CalendarPlus, MapPin, Users, Loader2, X, Check, Clock, Pencil, MessageCircle, ChevronDown, Video, Trash2 } from "lucide-react"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { CalendarPlus, MapPin, Users, Loader2, X, Check, Clock, Pencil, MessageCircle, ChevronDown, Video, Trash2, UserRound } from "lucide-react"
 import Link from "next/link"
 import { useView } from "../_lib/view-context"
-import { CalendarioMes, claveDia } from "./CalendarioMes"
+import {
+  CalendarioMes,
+  claveDia,
+  primeroDelMes,
+  primeroDelSiguiente,
+} from "./CalendarioMes"
 import { AgregarACalendario } from "./AgregarACalendario"
 import { SubirBanner } from "./SubirBanner"
 import styles from "./encuentros-red.module.css"
@@ -33,6 +38,8 @@ type Encuentro = {
   modalidad: "online" | "presencial"
   /** La imagen que lo anuncia. Null = la tarjeta dibuja su degradado. */
   portada: string | null
+  /** Quién lo sostiene. No es quien lo dio de alta. */
+  anfitrion: string | null
   /** Solo llega a quien organiza, modera o confirmó asistencia. */
   enlace: string | null
   soy_organizador: boolean
@@ -64,6 +71,19 @@ function faltan(iso: string): string | null {
   if (dias === 1) return "Mañana"
   if (dias <= 14) return `En ${dias} días`
   return null
+}
+
+/**
+ * ¿Ya ocurrió?
+ *
+ * Se mide contra el COMIENZO, no contra el final. Un encuentro que empezó hace
+ * diez minutos ya no se puede «confirmar», y ofrecerlo sería prometer algo que
+ * no se puede cumplir. Para entrar a una transmisión en marcha está el enlace,
+ * que sigue ahí.
+ */
+function yaPaso(iso: string): boolean {
+  const d = new Date(iso).getTime()
+  return Number.isFinite(d) && d < Date.now()
 }
 
 function cuando(iso: string): string {
@@ -99,11 +119,22 @@ export function EncuentrosRed() {
   // desplegada. Solo uno de cada a la vez: son paneles, no ventanas.
   const [editando, setEditando] = useState<Encuentro | null>(null)
   const [verAsistentes, setVerAsistentes] = useState<number | null>(null)
-  const [cuando_, setCuando] = useState<"proximos" | "pasados">("proximos")
+  // El mes que se está mirando. Es el ÚNICO control del tiempo que hay: antes
+  // convivía con un interruptor de «Próximos / Ya ocurridos» y eran dos formas
+  // de decir cuándo peleando entre sí.
+  const [mes, setMes] = useState<Date>(() => primeroDelMes(new Date()))
+
+  // Dónde está lo más cercano fuera de este mes, para poder saltar allí.
+  const [siguiente, setSiguiente] = useState<string | null>(null)
+  const [anterior, setAnterior] = useState<string | null>(null)
 
   // Día elegido en la rejilla del mes, como AAAA-MM-DD en hora local.
   // null = se ven todos los del mes.
   const [diaSel, setDiaSel] = useState<string | null>(null)
+
+  // Para saltar al mes del próximo encuentro UNA sola vez, al entrar. Después
+  // no: moverse solo mientras alguien navega es desorientador.
+  const yaSalto = useRef(false)
 
   const { setView } = useView()
 
@@ -111,23 +142,39 @@ export function EncuentrosRed() {
     setCargando(true)
     setError(null)
     try {
-      const r = await fetch(
-        cuando_ === "pasados" ? "/api/red/encuentros?pasados=1" : "/api/red/encuentros",
-        { credentials: "include" },
-      )
+      // Los dos extremos del mes se calculan AQUÍ, en hora local, y se mandan
+      // como instantes. El servidor adivinando el huso horario se equivocaría
+      // en las primeras y últimas horas de cada mes para media América.
+      const params = new URLSearchParams({
+        desde: primeroDelMes(mes).toISOString(),
+        hasta: primeroDelSiguiente(mes).toISOString(),
+      })
+      const r = await fetch(`/api/red/encuentros?${params}`, { credentials: "include" })
       if (!r.ok) throw new Error("No se pudieron cargar los encuentros")
       const d = await r.json()
       setEncuentros(d.encuentros || [])
       setPuedoConvocar(d.puedo_convocar === true)
-      // Un día elegido en la rejilla anterior puede no existir en la lista
-      // nueva: quedaría filtrando sobre nada y la pestaña se vería vacía.
+      setSiguiente(d.siguiente ?? null)
+      setAnterior(d.anterior ?? null)
+      // Un día elegido en el mes anterior no existe en este.
       setDiaSel(null)
+
+      // Al entrar, si este mes está vacío pero hay algo más adelante, se abre
+      // allí. Quedarse en un diciembre vacío cuando lo próximo es en febrero
+      // obliga a pulsar la flecha a ciegas hasta dar con ello.
+      if (!yaSalto.current) {
+        yaSalto.current = true
+        if ((d.encuentros || []).length === 0 && d.siguiente) {
+          const destino = new Date(d.siguiente)
+          if (!Number.isNaN(destino.getTime())) setMes(primeroDelMes(destino))
+        }
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Error")
     } finally {
       setCargando(false)
     }
-  }, [cuando_])
+  }, [mes])
 
   useEffect(() => { cargar() }, [cargar])
 
@@ -197,13 +244,22 @@ export function EncuentrosRed() {
     }
   }, [])
 
-  // Lo que se pinta: fuera los cancelados ajenos y, si hay un día elegido en
-  // la rejilla, solo los de ese día. La rejilla en cambio se dibuja con TODOS
-  // los encuentros cargados: si se construyera con esta lista ya filtrada, al
-  // pulsar un día desaparecerían los puntos de todos los demás.
-  const visibles = encuentros
-    .filter((e) => e.estado !== "cancelado" || e.soy_organizador || e.puedo_moderar)
-    .filter((e) => !diaSel || claveDia(new Date(e.starts_at)) === diaSel)
+  // Los del mes que ESTA persona puede ver. Un encuentro cancelado solo lo ve
+  // quien lo convocó o quien modera.
+  //
+  // La rejilla se dibuja con estos y no con la lista cruda: un cancelado ajeno
+  // no sale en la lista, y si contara en la rejilla pintaría un punto en un
+  // día que al pulsarlo aparece vacío.
+  const delMes = encuentros.filter(
+    (e) => e.estado !== "cancelado" || e.soy_organizador || e.puedo_moderar,
+  )
+
+  // Y de esos, los del día elegido. La rejilla NO se filtra por día: si se
+  // construyera con esta lista, al pulsar un día desaparecerían los puntos de
+  // todos los demás.
+  const visibles = delMes.filter(
+    (e) => !diaSel || claveDia(new Date(e.starts_at)) === diaSel,
+  )
 
   return (
     <div className={styles.wrap}>
@@ -221,8 +277,11 @@ export function EncuentrosRed() {
         />
       )}
 
-      {/* Cómo funciona. Va antes de la lista porque cuando todavía no hay
-          encuentros es lo único que explica para qué sirve esta pestaña. */}
+      {/* Cómo funciona. Solo cuando no hay NADA en ningún mes: entonces es lo
+          único que explica para qué sirve esta pestaña. Con encuentros ya
+          convocados era un bloque de texto permanente entre la gente y lo que
+          venía a ver. */}
+      {!cargando && delMes.length === 0 && !siguiente && !anterior && (
       <div className={styles.pasosRitual}>
         {PASOS_ENCUENTRO.map((x) => (
           <div key={x.n} className={styles.pasoRitual}>
@@ -234,23 +293,7 @@ export function EncuentrosRed() {
           </div>
         ))}
       </div>
-
-      <div className={styles.cuando} role="tablist" aria-label="Cuándo">
-        <button
-          type="button" role="tab" aria-selected={cuando_ === "proximos"}
-          onClick={() => setCuando("proximos")}
-          className={`${styles.cuandoBtn} ${cuando_ === "proximos" ? styles.cuandoOn : ""}`}
-        >
-          Próximos
-        </button>
-        <button
-          type="button" role="tab" aria-selected={cuando_ === "pasados"}
-          onClick={() => setCuando("pasados")}
-          className={`${styles.cuandoBtn} ${cuando_ === "pasados" ? styles.cuandoOn : ""}`}
-        >
-          Ya ocurridos
-        </button>
-      </div>
+      )}
 
       {error && (
         <p className={styles.error} role="status">
@@ -263,10 +306,13 @@ export function EncuentrosRed() {
 
       {cargando ? (
         <p className={styles.cargando}><Loader2 size={14} className={styles.spin} /> Cargando encuentros…</p>
-      ) : encuentros.length === 0 ? (
+      ) : delMes.length === 0 && !siguiente && !anterior ? (
+        /* Vacío de verdad: no hay nada en ningún mes. Si solo está vacío ESTE
+           mes, no se corta la pantalla — la rejilla de abajo lo dice y ofrece
+           saltar al mes donde sí hay algo. */
         <div className={styles.vacio}>
           <Users size={26} aria-hidden />
-          <p>{cuando_ === "pasados" ? "Todavía no ha ocurrido ninguno." : "Todavía no hay encuentros convocados."}</p>
+          <p>Todavía no hay encuentros convocados.</p>
           {!puedoConvocar && (
             <span>
               Los convoca quien sostiene la función de Organizador. Si quieres reunir
@@ -276,13 +322,34 @@ export function EncuentrosRed() {
         </div>
       ) : (
         <div className={styles.agenda}>
-          <CalendarioMes eventos={encuentros} diaSel={diaSel} onDia={setDiaSel} />
+          <CalendarioMes
+            mes={mes}
+            onMes={setMes}
+            eventos={delMes}
+            diaSel={diaSel}
+            onDia={setDiaSel}
+            cargando={cargando}
+            siguiente={siguiente}
+            anterior={anterior}
+          />
 
           <ul className={styles.lista}>
           {visibles.length === 0 ? (
-            <li className={styles.sinEseDia}>No hay ningún encuentro ese día.</li>
+            <li className={styles.sinEseDia}>
+              {diaSel ? "No hay ningún encuentro ese día." : "Nada este mes."}
+            </li>
           ) : visibles.map((e) => (
-            <li key={e.id} className={`${styles.card} ${e.estado === "cancelado" ? styles.cancelado : ""}`}>
+            <li
+              key={e.id}
+              className={[
+                styles.card,
+                e.estado === "cancelado" ? styles.cancelado : "",
+                // Apagado, no escondido. Un encuentro de hace dos semanas
+                // sigue contando qué pasó y quién fue; lo que no hace es
+                // invitarte a confirmar.
+                yaPaso(e.starts_at) ? styles.pasado : "",
+              ].filter(Boolean).join(" ")}
+            >
               {/* El banner, si lo tiene. Sale a sangre por arriba —de ahí los
                   márgenes negativos— porque una imagen con un marco de relleno
                   alrededor parece pegada encima de la tarjeta en vez de ser
@@ -299,6 +366,10 @@ export function EncuentrosRed() {
                   <span className={styles.presencial}><MapPin size={11} aria-hidden /> Presencial</span>
                 )}
                 {faltan(e.starts_at) && <span className={styles.cuantoFalta}>{faltan(e.starts_at)}</span>}
+                {/* Dicho con palabras, no solo insinuado con un color más
+                    apagado: desde el calendario se navega al pasado a
+                    propósito, y hay que saber dónde se está. */}
+                {yaPaso(e.starts_at) && <span className={styles.yaFue}>Ya ocurrió</span>}
               </div>
 
               <div className={styles.cabecera}>
@@ -347,6 +418,15 @@ export function EncuentrosRed() {
                   onListo={() => { setEditando(null); cargar() }}
                   onError={setError}
                 />
+              )}
+
+              {/* Con quién. Va justo debajo del título, antes de la fecha:
+                  para decidir si vas, quién lo sostiene pesa tanto como el
+                  día. */}
+              {e.anfitrion && (
+                <p className={styles.anfitrion}>
+                  <UserRound size={12} aria-hidden /> Con {e.anfitrion}
+                </p>
               )}
 
               <p className={styles.meta}>
@@ -411,7 +491,7 @@ export function EncuentrosRed() {
                 />
               )}
 
-              {e.estado === "publicado" && cuando_ === "proximos" && (
+              {e.estado === "publicado" && !yaPaso(e.starts_at) && (
                 <div className={styles.acciones}>
                   <button
                     type="button"
@@ -439,6 +519,7 @@ export function EncuentrosRed() {
                     id={e.id}
                     titulo={e.titulo}
                     descripcion={e.descripcion}
+                    anfitrion={e.anfitrion}
                     lugar={
                       e.modalidad === "online"
                         ? e.lugar || "En línea"
@@ -509,6 +590,7 @@ function Formulario({
   const [fin, setFin] = useState(encuentro?.ends_at ? paraInput(encuentro.ends_at) : "")
   const [cupo, setCupo] = useState(encuentro?.cupo != null ? String(encuentro.cupo) : "")
   const [portada, setPortada] = useState<string | null>(encuentro?.portada ?? null)
+  const [anfitrion, setAnfitrion] = useState(encuentro?.anfitrion ?? "")
 
   // El campo no deja elegir nada anterior a ahora. Es una comodidad: la regla
   // de verdad la aplica el servidor, que no se fía del navegador.
@@ -545,7 +627,7 @@ function Formulario({
     setEnviando(true)
     try {
       const cuerpo: Record<string, unknown> = {
-        titulo, descripcion, lugar,
+        titulo, descripcion, lugar, anfitrion,
         starts_at: inicio ? new Date(inicio).toISOString() : "",
         ends_at: fin ? new Date(fin).toISOString() : null,
         cupo: cupo === "" ? null : Number(cupo),
@@ -716,6 +798,20 @@ function Formulario({
         </label>
         <span />
       </div>
+
+      {/* Después del título y antes de la descripción: es casi parte del
+          título. Un nombre a mano y no una cuenta a propósito — el anfitrión
+          puede ser alguien de fuera, o dos personas. */}
+      <label className={styles.label}>
+        Anfitrión
+        <input
+          value={anfitrion}
+          onChange={(e) => setAnfitrion(e.target.value)}
+          maxLength={120}
+          className={styles.input}
+          placeholder="Quién lo sostiene: «José», «José y Regi»…"
+        />
+      </label>
 
       <label className={styles.label}>
         Descripción

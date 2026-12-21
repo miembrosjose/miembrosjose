@@ -33,6 +33,8 @@ type Fila = {
   enlace: string | null
   /** Ausente mientras no se haya corrido encuentros_portada.sql. */
   portada?: string | null
+  /** Ausente mientras no se haya corrido encuentros_anfitrion.sql. */
+  anfitrion?: string | null
   country_code: string | null
   network_cities: Ciudad | Ciudad[]
 }
@@ -49,8 +51,10 @@ export async function GET() {
   // igual, con su degradado. Antes aquí cualquier error devolvía la lista
   // vacía, así que una columna por crear hacía DESAPARECER la sección entera
   // de la portada — un SQL pendiente borraba el anuncio de los encuentros.
-  const CON_PORTADA = "id, titulo, descripcion, starts_at, ends_at, lugar, cupo, modalidad, enlace, portada, country_code, network_cities(name, admin1)"
-  const SIN_PORTADA = "id, titulo, descripcion, starts_at, ends_at, lugar, cupo, modalidad, enlace, country_code, network_cities(name, admin1)"
+  const COMUNES = "id, titulo, descripcion, starts_at, ends_at, lugar, cupo, modalidad, enlace, country_code, network_cities(name, admin1)"
+  const CON_TODO = COMUNES + ", portada, anfitrion"
+  const CON_PORTADA = COMUNES + ", portada"
+  const SIN_PORTADA = COMUNES
 
   const pedir = (campos: string) =>
     supabase
@@ -61,7 +65,12 @@ export async function GET() {
       .order("starts_at", { ascending: true })
       .limit(3)
 
-  let { data, error } = await pedir(CON_PORTADA)
+  // Del más completo al más viejo, bajando un escalón por cada migración que
+  // falte por correr. Un SQL recién desplegado no debe borrar el anuncio.
+  let { data, error } = await pedir(CON_TODO)
+  if (error && /anfitrion/i.test(error.message)) {
+    ;({ data, error } = await pedir(CON_PORTADA))
+  }
   if (error && /portada/i.test(error.message)) {
     ;({ data, error } = await pedir(SIN_PORTADA))
   }
@@ -114,6 +123,7 @@ export async function GET() {
         cupo: f.cupo,
         // El banner. Sin él, la tarjeta dibuja su degradado como siempre.
         portada: f.portada ?? null,
+        anfitrion: f.anfitrion ?? null,
         confirmados: conteo.get(f.id) ?? 0,
         miAsistencia: mia.get(f.id) ?? null,
       }

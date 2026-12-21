@@ -28,7 +28,7 @@ type Ctx = { params: Promise<{ id: string }> }
 
 const BASE =
   "id, created_by, titulo, descripcion, lugar, starts_at, ends_at, estado, updated_at, network_cities(name, admin1)"
-const CAMPOS = BASE + ", modalidad, enlace"
+const CAMPOS = BASE + ", modalidad, enlace, anfitrion"
 
 type Fila = {
   id: number
@@ -43,6 +43,7 @@ type Fila = {
   network_cities: { name: string; admin1: string | null } | null
   modalidad?: string | null
   enlace?: string | null
+  anfitrion?: string | null
 }
 
 export async function GET(_req: NextRequest, ctx: Ctx) {
@@ -59,7 +60,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   // listado: mientras esa migración no esté corrida, pedirlas hace fallar la
   // consulta entera.
   let r = await supabase.from("network_meetings").select(CAMPOS).eq("id", id).maybeSingle()
-  if (r.error && /modalidad|enlace/i.test(r.error.message)) {
+  if (r.error && /anfitrion|modalidad|enlace/i.test(r.error.message)) {
     r = await supabase.from("network_meetings").select(BASE).eq("id", id).maybeSingle()
   }
   if (r.error) {
@@ -107,6 +108,9 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
     // cita se guarda igual pero sin él. Dejarla muda sería peor: a la hora
     // señalada sonaría el aviso sin decir dónde ir.
     descripcion: [
+      // El anfitrión va el primero: es lo que se lee en la notificación del
+      // móvil cuando salta el aviso, y «con quién» ancla más que el tema.
+      f.anfitrion ? `Con ${f.anfitrion}.` : "",
       f.descripcion || "",
       online && !enlace
         ? "El enlace aparece en Los 144000 → La Red → Encuentros en cuanto confirmes que vas."

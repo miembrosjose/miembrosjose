@@ -668,3 +668,46 @@
   filter: grayscale(0.7);
   opacity: 0.5;
 }
+
+/* ── Un encuentro que ya ocurrió ──────────────────────────────────────────── */
+/* Apagado, no escondido: desde el calendario se navega al pasado a propósito.
+   No se baja la opacidad de la tarjeta entera —eso hundiría el contraste del
+   texto— sino el color del borde y la saturación de la imagen. */
+.pasado {
+  border-color: rgba(167, 139, 202, 0.1);
+}
+
+.pasado .banner {
+  filter: grayscale(0.45);
+}
+
+.yaFue {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.5rem;
+  border: 1px solid rgba(243, 246, 250, 0.14);
+  border-radius: 999px;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* ── Con quién ───────────────────────────────────────────────────────────── */
+/* Más visible que .meta: el anfitrión no es un dato de ficha, es media razón
+   para ir. */
+.anfitrion {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.15rem 0 0.5rem;
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  color: var(--gold-soft, #e6cf95);
+}
+
+/* .cuando, .cuandoBtn y .cuandoOn se quedan sin usar: el interruptor de
+   «Próximos / Ya ocurridos» desapareció cuando el mes del calendario pasó a
+   ser el único control del tiempo. No se borran todavía por si hubiera que
+   volver atrás; si al leer esto siguen aquí y nadie las echa de menos, fuera. */
