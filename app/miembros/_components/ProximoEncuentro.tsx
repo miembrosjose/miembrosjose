@@ -23,6 +23,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { CalendarDays, Check, Clock, MapPin, Radio, Video } from "lucide-react"
+import { AgregarACalendario } from "./AgregarACalendario"
 import s from "./proximo-encuentro.module.css"
 
 type Encuentro = {
@@ -220,6 +221,20 @@ export function ProximoEncuentro({ onVerTodos }: { onVerTodos?: () => void }) {
                       {confirmado ? <><Check size={13} aria-hidden /> Asistirás</> : <><Clock size={13} aria-hidden /> Confirmar asistencia</>}
                     </button>
                   )}
+
+                  {/* Para que no se le olvide. Está aquí además de en La Red
+                      porque esta es la tarjeta que la gente ve de verdad: a la
+                      pestaña entra mucha menos. */}
+                  <AgregarACalendario
+                    id={e.id}
+                    titulo={e.titulo}
+                    descripcion={e.descripcion}
+                    lugar={e.donde}
+                    starts_at={e.empiezaEn}
+                    ends_at={e.terminaEn}
+                    enlace={e.enlace}
+                    compacto
+                  />
 
                   {/* El contador solo cuando hay alguien. Un "0 asistirán"
                       espanta más de lo que convoca. */}

@@ -1,0 +1,181 @@
+/* La rejilla del mes. Pensada para que quepa entera sin desplazarse, también
+   en un móvil estrecho: siete columnas iguales y casillas cuadradas. */
+
+.cal {
+  padding: 1rem 1rem 0.85rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, rgba(109, 74, 155, 0.07), rgba(12, 12, 26, 0.6));
+}
+
+.cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.85rem;
+}
+
+.mes {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--text-primary);
+}
+
+.flecha {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+.flecha:hover,
+.flecha:focus-visible {
+  border-color: var(--accent-red);
+  color: var(--text-primary);
+}
+
+.semana,
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.3rem;
+}
+
+.diaSemana {
+  padding-bottom: 0.35rem;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
+.hueco {
+  aspect-ratio: 1;
+}
+
+.dia {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  cursor: default;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.numero {
+  font-size: 0.8rem;
+  line-height: 1;
+}
+
+/* Un día con encuentros sí invita a pulsarlo. */
+.conEventos {
+  border-color: var(--border-subtle);
+  background: rgba(109, 74, 155, 0.12);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.conEventos:hover,
+.conEventos:focus-visible {
+  border-color: var(--accent-red);
+  background: rgba(109, 74, 155, 0.26);
+}
+
+.diaElegido {
+  border-color: var(--accent-red-hover);
+  background: var(--accent-red);
+  color: #fff;
+}
+
+/* Hoy se marca aunque no tenga nada: es la referencia para leer el resto. */
+.diaHoy .numero {
+  font-weight: 600;
+  color: var(--gold-soft);
+}
+
+.diaHoy {
+  border-color: rgba(217, 184, 102, 0.45);
+}
+
+.diaElegido.diaHoy .numero {
+  color: #fff;
+}
+
+.puntos {
+  display: flex;
+  gap: 2px;
+  height: 4px;
+}
+
+.punto {
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--gold);
+}
+
+.diaElegido .punto {
+  background: #fff;
+}
+
+.pie {
+  margin: 0.8rem 0 0;
+  text-align: center;
+  font-size: 0.73rem;
+  color: var(--text-muted);
+}
+
+.quitarFiltro {
+  display: block;
+  width: 100%;
+  margin-top: 0.8rem;
+  padding: 0.45rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.quitarFiltro:hover,
+.quitarFiltro:focus-visible {
+  border-color: var(--accent-red);
+  color: var(--text-primary);
+}
+
+/* En pantallas anchas la rejilla sola se estira hasta quedar ridícula: las
+   casillas se vuelven cuadrados enormes con un número diminuto dentro. */
+@media (min-width: 900px) {
+  .cal {
+    max-width: 24rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dia,
+  .flecha {
+    transition: none;
+  }
+}

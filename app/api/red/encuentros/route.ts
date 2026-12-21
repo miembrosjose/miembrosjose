@@ -162,7 +162,12 @@ export async function GET(req: NextRequest) {
     total: filas.length,
     // Para que la interfaz sepa si mostrar el botón de convocar. El permiso de
     // verdad no es este: es la policy de INSERT.
-    puedo_convocar: await hasNetworkRole(user.id, "organizador"),
+    //
+    // Quien administra entra también, sin llevar la función de Organizador. La
+    // policy ya lo contemplaba desde el principio (`or public.is_admin()`),
+    // pero esta línea solo miraba el rol: el botón no aparecía para quien
+    // administra la plataforma aunque la base sí le dejara crear.
+    puedo_convocar: isAdmin(user) || (await hasNetworkRole(user.id, "organizador")),
   })
 }
 
@@ -270,8 +275,17 @@ export async function POST(req: NextRequest) {
     // La RLS rechaza a quien no tiene el rol vigente. No es un fallo del
     // servidor: es el permiso haciendo su trabajo.
     if (error.code === "42501" || /row-level security/i.test(error.message)) {
+      // Ser administrador son DOS banderas: app_metadata.is_admin, que mira
+      // esta aplicación, y profiles.is_admin, que mira la policy. Si la
+      // primera está puesta y la segunda no, el botón aparece y el guardado
+      // se rechaza. Decirle a un administrador que le falta el rol de
+      // Organizador manda a buscar en el sitio equivocado.
       return NextResponse.json(
-        { error: "Necesitas la función de Organizador para convocar encuentros." },
+        {
+          error: isAdmin(user)
+            ? "La base de datos no te reconoce como administradora: revisa que profiles.is_admin esté en true para tu cuenta."
+            : "Necesitas la función de Organizador para convocar encuentros.",
+        },
         { status: 403 },
       )
     }

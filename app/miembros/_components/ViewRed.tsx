@@ -13,7 +13,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { CentroComunidad } from "./comunidad/CentroComunidad"
 import { PulsoSemana } from "./PulsoSemana"
 import Link from "next/link"
-import { Activity, MapPin, Search, MessageCircle, MessageSquare, Users, Globe2, Loader2, X, Film } from "lucide-react"
+import { Activity, MapPin, Search, MessageCircle, MessageSquare, Users, Globe2, Loader2, X, Film, CalendarDays } from "lucide-react"
 import dynamic from "next/dynamic"
 import { getAchievementById, getAura, ORDEN_AURAS } from "@/lib/achievements"
 import { getAchievementSvg } from "@/lib/achievement-svg"
@@ -27,18 +27,26 @@ const MapaRed = dynamic(() => import("./MapaRed").then((m) => m.MapaRed), {
   ssr: false,
   loading: () => <div style={{ height: "min(68vh,560px)", minHeight: 340, borderRadius: 14, border: "1px solid rgba(217,184,102,0.28)", background: "#05050d", display: "flex", alignItems: "center", justifyContent: "center", color: "#8b90b4", fontSize: "0.8rem" }}>Cargando mapa…</div>,
 })
-// ENCUENTROS = las GRABACIONES de los encuentros.
+// ENCUENTROS son DOS COSAS, y por eso la pestaña tiene dos solapas dentro:
 //
-// Antes esta pestaña era la convocatoria: fecha futura, ciudad, cupo, quién
-// asiste. Los anuncios se han ido al canal de Telegram, donde la gente ya
-// mira y donde le llega el aviso sin abrir nada.
+//   · CALENDARIO  — lo que viene. Fecha, ciudad o enlace, cupo, quién va, y el
+//     botón para meterlo en el calendario del móvil.
+//   · GRABACIONES — lo que ya pasó, para verlo cuando se pueda.
 //
-// La convocatoria NO se ha borrado: `EncuentrosRed.tsx`, `/api/red/encuentros`
-// y las tablas `network_meetings` siguen intactas. Si algún día vuelven los
-// encuentros de ciudad, se recupera cambiando esta línea.
+// Durante un tiempo el calendario estuvo desmontado y los anuncios vivían solo
+// en Telegram. Vuelve porque un anuncio de Telegram se hunde en el canal en
+// dos días, y quien se apunta no tiene dónde volver a mirar a qué hora era.
+// Telegram sigue sirviendo para avisar; esto es dónde queda escrito.
+//
+// Las dos con ssr:false, igual que el resto de lo pesado de esta pantalla: en
+// el servidor del Worker el renderizado se come el límite de CPU (el 1102).
 const GrabacionesRed = dynamic(() => import("./GrabacionesRed").then((m) => m.GrabacionesRed), {
   ssr: false,
   loading: () => <p style={{ color: "#8b90b4", fontSize: "0.8rem", padding: "2rem 0" }}>Cargando grabaciones…</p>,
+})
+const EncuentrosRed = dynamic(() => import("./EncuentrosRed").then((m) => m.EncuentrosRed), {
+  ssr: false,
+  loading: () => <p style={{ color: "#8b90b4", fontSize: "0.8rem", padding: "2rem 0" }}>Cargando el calendario…</p>,
 })
 import styles from "./view-red.module.css"
 
@@ -140,6 +148,11 @@ export function ViewRed() {
   // Sin esto, quien venía del final del mapa aterrizaba en mitad del foro y
   // parecía que la pestaña se hubiera abierto por la mitad.
   const tabRef = useRef(tab)
+  // Dentro de Encuentros: lo que viene o lo que ya pasó. Arranca en el
+  // calendario porque un encuentro al que todavía se puede ir importa más que
+  // uno que ya ocurrió.
+  const [subEncuentros, setSubEncuentros] = useState<"calendario" | "grabaciones">("calendario")
+
   const setTab = useCallback((t: "pulso" | "foro" | "lista" | "mapa" | "encuentros") => {
     if (tabRef.current !== t) irAlTope()
     tabRef.current = t
@@ -457,7 +470,25 @@ export function ViewRed() {
              media pantalla antes de llegar a la primera conversación. */
           <CentroComunidad />
         ) : tab === "encuentros" ? (
-          <GrabacionesRed />
+          <>
+            <div className={styles.subTabs} role="tablist" aria-label="Encuentros">
+              <button
+                type="button" role="tab" aria-selected={subEncuentros === "calendario"}
+                onClick={() => setSubEncuentros("calendario")}
+                className={`${styles.subTab} ${subEncuentros === "calendario" ? styles.subTabOn : ""}`}
+              >
+                <CalendarDays size={13} aria-hidden /> Calendario
+              </button>
+              <button
+                type="button" role="tab" aria-selected={subEncuentros === "grabaciones"}
+                onClick={() => setSubEncuentros("grabaciones")}
+                className={`${styles.subTab} ${subEncuentros === "grabaciones" ? styles.subTabOn : ""}`}
+              >
+                <Film size={13} aria-hidden /> Grabaciones
+              </button>
+            </div>
+            {subEncuentros === "calendario" ? <EncuentrosRed /> : <GrabacionesRed />}
+          </>
         ) : tab === "mapa" ? (
           <>
 

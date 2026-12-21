@@ -617,3 +617,32 @@
   border-color: #a8ce86;
   background: rgba(143, 196, 106, 0.18);
 }
+
+/* ── La agenda: rejilla del mes + lista ─────────────────────────────────── */
+/* En un móvil van una encima de otra; a partir de 900px la rejilla se queda
+   fija a la izquierda y la lista ocupa el resto. Con todo apilado había que
+   bajar media pantalla para ver el primer encuentro. */
+.agenda {
+  display: grid;
+  gap: 1.1rem;
+}
+
+@media (min-width: 900px) {
+  .agenda {
+    grid-template-columns: 24rem minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+/* Se elige un día que sí tiene punto, así que esto casi nunca aparece: solo
+   si entre pulsar y pintar cambió la lista. Aun así tiene que decir algo, no
+   dejar un hueco blanco. */
+.sinEseDia {
+  padding: 1.4rem 1rem;
+  border: 1px dashed var(--border-subtle);
+  border-radius: var(--radius-lg);
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  list-style: none;
+}

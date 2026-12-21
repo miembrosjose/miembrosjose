@@ -16,6 +16,8 @@ import { useCallback, useEffect, useState } from "react"
 import { CalendarPlus, MapPin, Users, Loader2, X, Check, Clock, Pencil, MessageCircle, ChevronDown, Video, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { useView } from "../_lib/view-context"
+import { CalendarioMes, claveDia } from "./CalendarioMes"
+import { AgregarACalendario } from "./AgregarACalendario"
 import styles from "./encuentros-red.module.css"
 
 type Encuentro = {
@@ -96,6 +98,10 @@ export function EncuentrosRed() {
   const [verAsistentes, setVerAsistentes] = useState<number | null>(null)
   const [cuando_, setCuando] = useState<"proximos" | "pasados">("proximos")
 
+  // Día elegido en la rejilla del mes, como AAAA-MM-DD en hora local.
+  // null = se ven todos los del mes.
+  const [diaSel, setDiaSel] = useState<string | null>(null)
+
   const { setView } = useView()
 
   const cargar = useCallback(async () => {
@@ -110,6 +116,9 @@ export function EncuentrosRed() {
       const d = await r.json()
       setEncuentros(d.encuentros || [])
       setPuedoConvocar(d.puedo_convocar === true)
+      // Un día elegido en la rejilla anterior puede no existir en la lista
+      // nueva: quedaría filtrando sobre nada y la pestaña se vería vacía.
+      setDiaSel(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : "Error")
     } finally {
@@ -185,6 +194,14 @@ export function EncuentrosRed() {
     }
   }, [])
 
+  // Lo que se pinta: fuera los cancelados ajenos y, si hay un día elegido en
+  // la rejilla, solo los de ese día. La rejilla en cambio se dibuja con TODOS
+  // los encuentros cargados: si se construyera con esta lista ya filtrada, al
+  // pulsar un día desaparecerían los puntos de todos los demás.
+  const visibles = encuentros
+    .filter((e) => e.estado !== "cancelado" || e.soy_organizador || e.puedo_moderar)
+    .filter((e) => !diaSel || claveDia(new Date(e.starts_at)) === diaSel)
+
   return (
     <div className={styles.wrap}>
       {puedoConvocar && (
@@ -255,10 +272,13 @@ export function EncuentrosRed() {
           )}
         </div>
       ) : (
-        <ul className={styles.lista}>
-          {encuentros
-            .filter((e) => e.estado !== "cancelado" || e.soy_organizador || e.puedo_moderar)
-            .map((e) => (
+        <div className={styles.agenda}>
+          <CalendarioMes eventos={encuentros} diaSel={diaSel} onDia={setDiaSel} />
+
+          <ul className={styles.lista}>
+          {visibles.length === 0 ? (
+            <li className={styles.sinEseDia}>No hay ningún encuentro ese día.</li>
+          ) : visibles.map((e) => (
             <li key={e.id} className={`${styles.card} ${e.estado === "cancelado" ? styles.cancelado : ""}`}>
               <div className={styles.modalidad}>
                 {e.modalidad === "online" ? (
@@ -400,6 +420,23 @@ export function EncuentrosRed() {
                   >
                     Quizás
                   </button>
+                  {/* Añadirlo al calendario del móvil o del ordenador. Va al
+                      lado de «Voy» porque es el gesto siguiente: he dicho que
+                      voy, ahora que no se me olvide. */}
+                  <AgregarACalendario
+                    id={e.id}
+                    titulo={e.titulo}
+                    descripcion={e.descripcion}
+                    lugar={
+                      e.modalidad === "online"
+                        ? e.lugar || "En línea"
+                        : [e.lugar, e.ciudad?.name, e.country].filter(Boolean).join(" · ")
+                    }
+                    starts_at={e.starts_at}
+                    ends_at={e.ends_at}
+                    enlace={e.enlace}
+                    compacto
+                  />
                   {(e.soy_organizador || e.puedo_moderar) && (
                     <button
                       type="button"
@@ -415,7 +452,8 @@ export function EncuentrosRed() {
               )}
             </li>
           ))}
-        </ul>
+          </ul>
+        </div>
       )}
     </div>
   )

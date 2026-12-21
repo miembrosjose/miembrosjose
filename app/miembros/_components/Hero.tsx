@@ -34,17 +34,7 @@ export const Hero = forwardRef<HTMLVideoElement, HeroProps>(function Hero(
   {
     badge = "EN DESTACADO",
     title,
-    // ── POR QUÉ UNA FRASE Y NO UN PÁRRAFO ────────────────────────────────
-    // Aquí había cuatro líneas sobre el olvido y la gran transición. Está
-    // bien escrito, pero lo lee quien ya entró: esta gente paga todos los
-    // meses y viene a seguir por donde iba, no a que le cuenten otra vez de
-    // qué va. El párrafo empujaba el botón media pantalla hacia abajo.
-    //
-    // Ese texto NO vive en ningún otro sitio del código: sale de aquí y ya.
-    // Si hay que conservarlo, su sitio es la presentación de la serie
-    // (SeriesInfoModal), cuya descripción se edita desde el panel y se guarda
-    // en la base de datos — no se vuelve a escribir a mano en este archivo.
-    description = "Continúa tu camino iniciático.",
+    description = "Durante mucho tiempo olvidaste quién eras para poder llegar hasta aquí. Pero el tiempo del olvido ha concluido. La activación ha comenzado y la frecuencia de los 144,000 vuelve a resonar en aquellos que eligieron estar presentes durante la gran transición.",
     progressLabel = "Temporada — · Episodio —",
     progressPct = 0,
     continueLabel = "Continuar Viendo",
@@ -220,13 +210,13 @@ export const Hero = forwardRef<HTMLVideoElement, HeroProps>(function Hero(
         </h1>
         <p className={styles.description}>{description}</p>
 
-        {/* Dónde se quedó, en un renglón. Sin nada empezado no se dibuja: a
-            quien acaba de entrar no se le recibe con un 0 %. */}
-        {progressPct > 0 && (
-          <p className={styles.avance}>
-            {progressLabel} · {Math.round(progressPct)}% del camino
-          </p>
-        )}
+        <div className={styles.progressInfo}>
+          <span>{progressLabel}</span>
+          <div className={styles.progressBar}>
+            <div className={styles.progressFill} style={{ width: `${Math.max(0, Math.min(100, progressPct))}%` }} />
+          </div>
+          <span>{Math.round(progressPct)}%</span>
+        </div>
 
         <div className={styles.actions}>
           <button type="button" className={styles.btnPrimary} onClick={onContinue}>
