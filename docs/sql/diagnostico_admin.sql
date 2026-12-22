@@ -1,3 +1,7 @@
+-- ⚠ Los correos de este archivo se quitaron: el repositorio es PÚBLICO y
+--   una dirección de alguien es suya, no nuestra. Pon la que toque en
+--   TU_CORREO@EJEMPLO.COM antes de correrlo.
+--
 -- ============================================================================
 -- DIAGNÓSTICO — ¿qué marcas de administrador tiene cada cuenta?
 -- ============================================================================
@@ -39,9 +43,9 @@ order by u.email;
 --
 -- Falta en profiles:
 --   update public.profiles set is_admin = true
---    where id = (select id from auth.users where email = 'bacigalupojose@hotmail.com');
+--    where id = (select id from auth.users where email = 'TU_CORREO@EJEMPLO.COM');
 --
 -- Falta en metadata:
 --   update auth.users
 --      set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"is_admin": true}'::jsonb
---    where email = 'bacigalupojose@hotmail.com';
+--    where email = 'TU_CORREO@EJEMPLO.COM';

@@ -1,3 +1,7 @@
+-- ⚠ Los correos de este archivo se quitaron: el repositorio es PÚBLICO y
+--   una dirección de alguien es suya, no nuestra. Pon la que toque en
+--   CORREO@EJEMPLO.COM antes de correrlo.
+--
 -- ============================================================================
 -- DIAGNÓSTICO — ¿por qué no aparecen los otros usuarios en La Red?
 -- ============================================================================
@@ -8,7 +12,7 @@
 -- ============================================================================
 
 with protegidos as (
-  select unnest(array['jos.bacigalupo@gmail.com']::text[]) as email
+  select unnest(array['CORREO@EJEMPLO.COM']::text[]) as email
 )
 select * from (
 

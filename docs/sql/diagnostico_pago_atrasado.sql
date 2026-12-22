@@ -1,3 +1,7 @@
+-- ⚠ Los correos de este archivo se quitaron: el repositorio es PÚBLICO y
+--   una dirección de alguien es suya, no nuestra. Pon la que toque en
+--   CORREO@EJEMPLO.COM antes de correrlo.
+--
 -- ════════════════════════════════════════════════════════════════════════════
 --  «ACTUALIZA TU MÉTODO DE PAGO» AUNQUE YA PAGÓ · solo lectura
 -- ════════════════════════════════════════════════════════════════════════════
@@ -11,7 +15,7 @@
 --   de la última, y si esa falla te quedas sin ver ninguna de las otras tres.
 --   La que importa es la 1.
 --
--- Caso que lo motivó: nadiagalaxy97@gmail.com. Un primer cobro le falló y el
+-- Caso que lo motivó: CORREO@EJEMPLO.COM. Un primer cobro le falló y el
 -- segundo le salió bien, pero al entrar le sigue diciendo que actualice el
 -- método de pago.
 --
@@ -66,7 +70,7 @@ select
   to_char(to_timestamp(last_status_event_created_at), 'DD/MM/YYYY HH24:MI')
                                                       as ultimo_evento_aplicado
 from public.member_subscriptions
-where lower(email) = 'nadiagalaxy97@gmail.com';
+where lower(email) = 'CORREO@EJEMPLO.COM';
 
 -- CÓMO SE LEE
 --   estado_plataforma = 'past_due'  → confirmado: es la fila, no la pantalla.
@@ -85,7 +89,7 @@ where lower(email) = 'nadiagalaxy97@gmail.com';
 -- `auth.users`. Si no son el mismo texto, arreglar la fila no le sirve.
 select
   u.email                                             as correo_de_la_cuenta,
-  (lower(u.email) = 'nadiagalaxy97@gmail.com')        as coincide,
+  (lower(u.email) = 'CORREO@EJEMPLO.COM')        as coincide,
   (u.email <> btrim(u.email))                         as tiene_espacios,
   u.email_confirmed_at is not null                    as correo_confirmado,
   coalesce(p.manual_access, false)                    as acceso_manual,
@@ -139,7 +143,7 @@ order by 1, 2;
 -- y nombrar una que falte tumba la consulta entera.
 select *
 from public.stripe_sales
-where lower(customer_email) = 'nadiagalaxy97@gmail.com'
+where lower(customer_email) = 'CORREO@EJEMPLO.COM'
 limit 20;
 
 
@@ -224,7 +228,7 @@ order by updated_at desc;
 update public.member_subscriptions
 set status     = 'active',
     updated_at = now()
-where lower(email) = 'nadiagalaxy97@gmail.com'
+where lower(email) = 'CORREO@EJEMPLO.COM'
   and status = 'past_due'
   and subscription_status = 'active'
   and current_period_end > now()

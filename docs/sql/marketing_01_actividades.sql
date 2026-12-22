@@ -1,3 +1,7 @@
+-- ⚠ Los correos de este archivo se quitaron: el repositorio es PÚBLICO y
+--   una dirección de alguien es suya, no nuestra. Pon la que toque en
+--   TU_CORREO@EJEMPLO.COM antes de correrlo.
+--
 -- ════════════════════════════════════════════════════════════════════════════
 --  CENTRO DE ORGANIZACIÓN · 1 de 3 · el calendario
 -- ════════════════════════════════════════════════════════════════════════════
@@ -157,7 +161,7 @@ update public.profiles p
 set es_propietario = true
 from auth.users u
 where u.id = p.id
-  and lower(u.email) = lower('bacigalupojose@hotmail.com');
+  and lower(u.email) = lower('TU_CORREO@EJEMPLO.COM');
 
 -- ── COMPROBACIÓN ───────────────────────────────────────────────────────────
 select

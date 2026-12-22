@@ -4,6 +4,7 @@
 //
 // El control de acceso a audios privados SIEMPRE ocurre aquí, en el servidor.
 
+import { tieneAccesoPagado } from "@/lib/acceso-pagado"
 import { getSupabaseServer } from "@/lib/supabase/server"
 import { getSupabaseAdmin } from "@/lib/supabase/admin"
 
@@ -53,11 +54,9 @@ export async function getMembership(supabase: SupabaseServer): Promise<Membershi
     .select("status, current_period_end")
     .maybeSingle()
 
-  // Igual que el gate (auth-server): activa, o cancelada al final del período
-  // con acceso vigente hasta current_period_end.
+  // La MISMA regla que la puerta, porque es el mismo archivo quien la dice.
   const s = sub as { status?: string; current_period_end?: string | null } | null
-  const periodEndMs = s?.current_period_end ? new Date(s.current_period_end).getTime() : 0
-  const active = s?.status === "active" || (s?.status === "canceled" && periodEndMs > Date.now())
+  const active = tieneAccesoPagado(s?.status, s?.current_period_end)
 
   return {
     userId: user.id,

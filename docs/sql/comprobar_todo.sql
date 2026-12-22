@@ -1,3 +1,7 @@
+-- ⚠ Los correos de este archivo se quitaron: el repositorio es PÚBLICO y
+--   una dirección de alguien es suya, no nuestra. Pon la que toque en
+--   CORREO@EJEMPLO.COM antes de correrlo.
+--
 -- ════════════════════════════════════════════════════════════════════════════
 --  ¿ESTÁ TODO PUESTO? · la comprobación de una sola vez
 -- ════════════════════════════════════════════════════════════════════════════
@@ -64,10 +68,10 @@ select
   -- Las DOS banderas de la segunda administradora. Con una sola, entra al
   -- panel y ve el contenido bloqueado — o ni pasa de la puerta.
   (exists (select 1 from auth.users u
-     where lower(u.email) = lower('regisaccagno21@gmail.com')
+     where lower(u.email) = lower('CORREO@EJEMPLO.COM')
        and coalesce((u.raw_app_meta_data ->> 'is_admin')::boolean, false))
    and exists (select 1 from public.profiles p join auth.users u on u.id = p.id
-     where lower(u.email) = lower('regisaccagno21@gmail.com')
+     where lower(u.email) = lower('CORREO@EJEMPLO.COM')
        and coalesce(p.is_admin, false)))                             as ok_segunda_admin,
 
   -- ── RECUENTOS · no son comprobaciones, son para mirar ───────────────────

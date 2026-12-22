@@ -1,3 +1,7 @@
+-- ⚠ Los correos de este archivo se quitaron: el repositorio es PÚBLICO y
+--   una dirección de alguien es suya, no nuestra. Pon la que toque en
+--   CORREO_A_BORRAR@EJEMPLO.COM antes de correrlo.
+--
 -- ============================================================================
 -- QUÉ QUEDA DE UN USUARIO YA BORRADO
 -- ============================================================================
@@ -45,7 +49,7 @@ order by tabla, columna;
 -- Cambia el correo. Solo salen las tablas que tienen filas suyas.
 
 with objetivo as (
-  select 'jos.bacigalupo@gmail.com'::text as correo   -- ← el usuario ya borrado
+  select 'CORREO_A_BORRAR@EJEMPLO.COM'::text as correo   -- ← el usuario ya borrado
 ),
 huerfanas as (
   select c.table_schema as esq, c.table_name as tabla, c.column_name as col
@@ -97,5 +101,5 @@ select
   stripe_subscription_id,
   current_period_end
 from public.member_subscriptions
-where lower(email) = lower('jos.bacigalupo@gmail.com')   -- ← el usuario ya borrado
+where lower(email) = lower('CORREO_A_BORRAR@EJEMPLO.COM')   -- ← el usuario ya borrado
 order by updated_at desc;

@@ -1,3 +1,7 @@
+-- ⚠ Los correos de este archivo se quitaron: el repositorio es PÚBLICO y
+--   una dirección de alguien es suya, no nuestra. Pon la que toque en
+--   TU_CORREO@EJEMPLO.COM antes de correrlo.
+--
 -- ════════════════════════════════════════════════════════════════════════════
 --  NOVEDADES · el tablón de José, con comentarios
 -- ════════════════════════════════════════════════════════════════════════════
@@ -134,7 +138,7 @@ select
   'https://us02web.zoom.us/j/82919755425'
 from auth.users u
 cross join public.community_spaces s
-where lower(u.email) = lower('bacigalupojose@hotmail.com')   -- ← la cuenta de José
+where lower(u.email) = lower('TU_CORREO@EJEMPLO.COM')   -- ← la cuenta de José
   and s.slug = 'novedades'
   -- Sin esto, correr la migración dos veces publica la reunión dos veces.
   and not exists (

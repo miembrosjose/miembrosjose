@@ -1,5 +1,9 @@
+-- ⚠ Los correos de este archivo se quitaron: el repositorio es PÚBLICO y
+--   una dirección de alguien es suya, no nuestra. Pon la que toque en
+--   NUEVA_ADMIN@EJEMPLO.COM / ADMIN_QUE_YA_LO_ES@EJEMPLO.COM antes de correrlo.
+--
 -- ════════════════════════════════════════════════════════════════════════════
---  DAR ROL DE ADMINISTRACIÓN · regisaccagno21@gmail.com
+--  DAR ROL DE ADMINISTRACIÓN · NUEVA_ADMIN@EJEMPLO.COM
 -- ════════════════════════════════════════════════════════════════════════════
 --
 -- ⚠️  ANTES DE CORRER ESTO, ELLA TIENE QUE TENER CUENTA.
@@ -45,7 +49,7 @@ begin;
 update auth.users
 set raw_app_meta_data =
       coalesce(raw_app_meta_data, '{}'::jsonb) || '{"is_admin": true}'::jsonb
-where lower(email) = lower('regisaccagno21@gmail.com');
+where lower(email) = lower('NUEVA_ADMIN@EJEMPLO.COM');
 
 -- ╔══════════════════════════════════════════════════════════════════════╗
 -- ║  2 · EL CONTENIDO                                                    ║
@@ -54,7 +58,7 @@ update public.profiles p
 set is_admin = true
 from auth.users u
 where u.id = p.id
-  and lower(u.email) = lower('regisaccagno21@gmail.com');
+  and lower(u.email) = lower('NUEVA_ADMIN@EJEMPLO.COM');
 
 -- ── SI NO TENÍA FICHA EN `profiles` ───────────────────────────────────────
 -- La ficha la crea un disparador al registrarse, pero si por lo que sea no
@@ -65,7 +69,7 @@ where u.id = p.id
 insert into public.profiles (id, email, is_admin)
 select u.id, u.email, true
 from auth.users u
-where lower(u.email) = lower('regisaccagno21@gmail.com')
+where lower(u.email) = lower('NUEVA_ADMIN@EJEMPLO.COM')
   and not exists (select 1 from public.profiles p where p.id = u.id);
 
 commit;
@@ -86,9 +90,9 @@ select
 from auth.users u
 left join public.profiles p on p.id = u.id
 where lower(u.email) in (
-  lower('regisaccagno21@gmail.com'),
+  lower('NUEVA_ADMIN@EJEMPLO.COM'),
   -- La tuya al lado, para comparar que quedan iguales.
-  lower('bacigalupojose@hotmail.com')
+  lower('ADMIN_QUE_YA_LO_ES@EJEMPLO.COM')
 )
 order by u.created_at;
 
@@ -112,9 +116,9 @@ order by u.created_at;
 --   begin;
 --   update auth.users
 --   set raw_app_meta_data = raw_app_meta_data - 'is_admin'
---   where lower(email) = lower('regisaccagno21@gmail.com');
+--   where lower(email) = lower('NUEVA_ADMIN@EJEMPLO.COM');
 --
 --   update public.profiles p set is_admin = false
 --   from auth.users u
---   where u.id = p.id and lower(u.email) = lower('regisaccagno21@gmail.com');
+--   where u.id = p.id and lower(u.email) = lower('NUEVA_ADMIN@EJEMPLO.COM');
 --   commit;

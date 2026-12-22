@@ -19,10 +19,14 @@
 // ── LA REGLA, IGUAL QUE LA DE LA PUERTA ────────────────────────────────────
 //   · administración;
 //   · acceso concedido a mano (tester, reviewer, invitado);
-//   · suscripción activa, O cancelada pero con el periodo todavía por acabar
-//     —eso ya está pagado y la propia página dice «Acceso hasta …».
+//   · suscripción activa, O cancelada o atrasada pero con el periodo todavía
+//     por acabar —eso ya está pagado y la propia página dice «Acceso hasta …».
+//
+// Esa última línea ya no se decide aquí: está en lib/acceso-pagado.ts, para
+// que la puerta, los audios y estos listados no puedan volver a discrepar.
 
 import type { SupabaseClient } from "@supabase/supabase-js"
+import { tieneAccesoPagado } from "@/lib/acceso-pagado"
 
 export type Persona = { id: string; email: string | null | undefined }
 
@@ -103,10 +107,11 @@ export async function conAccesoActivo(
     const id = porCorreo.get(String(s.email || "").toLowerCase())
     if (!id) continue
 
-    const fin = s.current_period_end ? new Date(s.current_period_end as string).getTime() : 0
-    const vigente =
-      s.status === "active" ||
-      (s.status === "canceled" && fin > ahora)
+    const vigente = tieneAccesoPagado(
+      s.status as string | null | undefined,
+      s.current_period_end as string | null | undefined,
+      ahora,
+    )
 
     if (vigente) dentro.add(id)
   }

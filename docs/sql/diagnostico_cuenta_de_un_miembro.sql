@@ -1,3 +1,7 @@
+-- ⚠ Los correos de este archivo se quitaron: el repositorio es PÚBLICO y
+--   una dirección de alguien es suya, no nuestra. Pon la que toque en
+--   CORREO@EJEMPLO.COM antes de correrlo.
+--
 -- ════════════════════════════════════════════════════════════════════════════
 --  ¿CON QUÉ CORREO ENTRA ELLA A LA PLATAFORMA? · solo lectura
 -- ════════════════════════════════════════════════════════════════════════════
@@ -17,7 +21,7 @@
 select
   u.id                                                as user_id,
   u.email                                             as correo_de_la_cuenta,
-  (lower(u.email) = 'damkaragori1@gmail.com')         as coincide,
+  (lower(u.email) = 'CORREO@EJEMPLO.COM')         as coincide,
   (u.email <> btrim(u.email))                         as tiene_espacios,
   coalesce(p.full_name, '—')                          as nombre,
   coalesce((u.raw_app_meta_data ->> 'is_admin')::boolean, false) as es_admin,
@@ -26,10 +30,10 @@ select
   to_char(u.last_sign_in_at,'DD/MM/YYYY HH24:MI')     as ultima_entrada
 from auth.users u
 left join public.profiles p on p.id = u.id
-where lower(u.email) = 'damkaragori1@gmail.com'
+where lower(u.email) = 'CORREO@EJEMPLO.COM'
    or lower(u.email) like '%damkaragori%'
    or lower(u.email) like '%karagori%'
-   or p.full_name ilike '%daniela%gori%'
+   or p.full_name ilike '%NOMBRE%APELLIDO%'
    or p.full_name ilike '%gori%'
 order by u.last_sign_in_at desc nulls last;
 

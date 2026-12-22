@@ -1,3 +1,7 @@
+-- ⚠ Los correos de este archivo se quitaron: el repositorio es PÚBLICO y
+--   una dirección de alguien es suya, no nuestra. Pon la que toque en
+--   TU_CORREO@EJEMPLO.COM antes de correrlo.
+--
 -- ============================================================================
 -- DESBLOQUEAR TODAS LAS INSIGNIAS PARA UNA CUENTA
 -- ============================================================================
@@ -15,7 +19,7 @@
 -- ============================================================================
 
 with cuenta as (
-  select id from auth.users where email = 'bacigalupojose@hotmail.com'
+  select id from auth.users where email = 'TU_CORREO@EJEMPLO.COM'
 ),
 catalogo (achievement_id) as (values
   ('el_estudio'),           -- exclusive   Servicio Premium A
@@ -69,5 +73,5 @@ where not exists (
 select count(*) as insignias_desbloqueadas
 from public.user_unlocked_achievements u
 join auth.users a on a.id = u.user_id
-where a.email = 'bacigalupojose@hotmail.com';
+where a.email = 'TU_CORREO@EJEMPLO.COM';
 -- Se esperan 34.

@@ -1,3 +1,7 @@
+-- ⚠ Los correos de este archivo se quitaron: el repositorio es PÚBLICO y
+--   una dirección de alguien es suya, no nuestra. Pon la que toque en
+--   CORREO_A_BORRAR@EJEMPLO.COM / TU_CORREO@EJEMPLO.COM antes de correrlo.
+--
 -- ============================================================================
 -- BORRAR UN USUARIO QUE EL PANEL SE NIEGA A BORRAR
 -- ============================================================================
@@ -51,7 +55,7 @@ order by (con.confdeltype in ('a','r')) desc, tabla;
 
 with objetivo as (
   select id from auth.users
-  where lower(email) = lower('jos.bacigalupo@gmail.com')   -- ← el que quieres borrar
+  where lower(email) = lower('CORREO_A_BORRAR@EJEMPLO.COM')   -- ← el que quieres borrar
 ),
 referencias as (
   select
@@ -151,9 +155,9 @@ order by ns.nspname, cl.relname;
 
 with objetivo as (
   select id from auth.users
-  where lower(email) = lower('jos.bacigalupo@gmail.com')   -- ← el que quieres borrar
+  where lower(email) = lower('CORREO_A_BORRAR@EJEMPLO.COM')   -- ← el que quieres borrar
     -- Protección: nunca la cuenta de administración.
-    and lower(email) <> lower('bacigalupojose@hotmail.com')
+    and lower(email) <> lower('TU_CORREO@EJEMPLO.COM')
 )
 select format(
   'delete from %I.%I where %I = %L;',

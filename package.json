@@ -38,7 +38,8 @@
     "probar:red": "node scripts/probar-red.mjs",
     "probar:zonas": "node scripts/probar-zonas.mjs",
     "probar:portada": "node scripts/probar-portada.mjs",
-    "probar:estado": "node scripts/probar-estado.mjs"
+    "probar:estado": "node scripts/probar-estado.mjs",
+    "probar:acceso-pagado": "node scripts/probar-acceso-pagado.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1062.0",

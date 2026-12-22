@@ -6,7 +6,8 @@
 //      server-side — mesmo mecanismo de lib/admin-auth.ts) → entra direto.
 //   3. Caso contrário, precisa de uma linha em member_subscriptions com o
 //      mesmo email (garantido pelo RLS) e status = 'active'. Qualquer outro
-//      estado (pending / past_due / canceled / sem linha) → /miembros/acceso-suspendido.
+//      estado sin periodo pagado por delante → /miembros/acceso-suspendido.
+//      La regla exacta está en lib/acceso-pagado.ts.
 //
 // A verificação é 100% server-side via RLS (a query com a sessão do user só
 // retorna a própria linha). Nunca se confia em localStorage.
@@ -16,6 +17,7 @@
 
 import { redirect } from "next/navigation"
 import type { User } from "@supabase/supabase-js"
+import { tieneAccesoPagado } from "@/lib/acceso-pagado"
 import { getSupabaseServer } from "@/lib/supabase/server"
 import { accesoVolviendoA } from "./destino-seguro"
 
@@ -89,19 +91,15 @@ export async function requireMiembrosAuth(
     .select("status, current_period_end")
     .maybeSingle()
 
-  // 4. Acesso concedido se:
-  //    - status 'active', OU
-  //    - cancelada AO FINAL DO PERÍODO: acceso permanece até current_period_end
-  //      (é o que a própria página "Acceso hasta …" indica). Antes qualquer
-  //      status != 'active' bloqueava, o que negava acesso já pago.
-  const periodEndMs = sub?.current_period_end
-    ? new Date(sub.current_period_end as string).getTime()
-    : 0
-  const hasAccess =
-    sub?.status === "active" ||
-    (sub?.status === "canceled" && periodEndMs > Date.now())
+  // 4. La regla vive en lib/acceso-pagado.ts, una sola vez: 'active', o bien
+  //    'canceled' o 'past_due' con periodo pagado por delante. Ahí está
+  //    explicado por qué 'past_due' también entra mientras quede pagado.
+  const hasAccess = tieneAccesoPagado(
+    sub?.status as string | null | undefined,
+    sub?.current_period_end as string | null | undefined,
+  )
 
-  // Fail-closed: qualquer outro caso (past_due / inactive / expirada / sem linha) → suspenso.
+  // Fail-closed: cualquier otro caso (inactive / periodo acabado / sin fila) → suspenso.
   if (!hasAccess) {
     redirect("/miembros/acceso-suspendido")
   }

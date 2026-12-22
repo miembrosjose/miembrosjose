@@ -53,7 +53,7 @@ select
 from auth.users u
 left join public.profiles p on p.id = u.id
 where u.email ilike '%academiated%'      -- ← CAMBIA ESTO
-   or p.full_name ilike '%daniela%';     -- ← o busca por nombre
+   or p.full_name ilike '%NOMBRE%';     -- ← o busca por nombre
 
 -- Copia el `correo_plataforma` que salga. Hace falta para el paso 2.
 

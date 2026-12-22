@@ -1,8 +1,12 @@
+-- ⚠ Los correos de este archivo se quitaron: el repositorio es PÚBLICO y
+--   una dirección de alguien es suya, no nuestra. Pon la que toque en
+--   TU_CORREO@EJEMPLO.COM antes de correrlo.
+--
 -- ────────────────────────────────────────────────────────────────────
 -- FORO — Temario del Camino Iniciático de Los 144.000
 -- Abre las temáticas de discusión en función de las tareas de cada
 -- temporada y de los portales intermedios. Autor: admin
--- bacigalupojose@hotmail.com. Los posts quedan FIJADOS (pinned) en orden
+-- TU_CORREO@EJEMPLO.COM. Los posts quedan FIJADOS (pinned) en orden
 -- del camino, así funcionan como índice oficial del foro.
 --
 -- Ejecutar en el SQL Editor de Supabase (proyecto principal) → Run.
@@ -22,11 +26,11 @@ DECLARE
 BEGIN
   SELECT id, raw_user_meta_data INTO v_user_id, v_meta
     FROM auth.users
-    WHERE lower(email) = 'bacigalupojose@hotmail.com'
+    WHERE lower(email) = 'TU_CORREO@EJEMPLO.COM'
     LIMIT 1;
 
   IF v_user_id IS NULL THEN
-    RAISE EXCEPTION 'No se encontró el usuario admin bacigalupojose@hotmail.com';
+    RAISE EXCEPTION 'No se encontró el usuario admin TU_CORREO@EJEMPLO.COM';
   END IF;
 
   v_name     := COALESCE(v_meta->>'full_name', v_meta->>'name', 'José');
