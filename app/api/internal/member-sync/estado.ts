@@ -23,6 +23,17 @@
 // se cierra la puerta. Stripe es quien cobra; su palabra sobre si una
 // suscripción está viva pesa más que la deducción del embudo.
 //
+// ── LO QUE ESTE GUARDIA NO PUEDE VER ──────────────────────────────────────
+// Solo compara lo que viene DENTRO DEL MISMO SOBRE. Si el embudo manda
+// `past_due` y no adjunta `subscription_status`, aquí llega un null, no hay
+// nada que comparar y la fila se va a 'past_due'. Pasó el 17-12-2026, a la
+// misma persona del 12-12 y con este guardia ya desplegado.
+//
+// Eso dejó de dejar a nadie fuera el 23-12-2026: la puerta ya no mira solo
+// `status`, sino también si el periodo pagado sigue vivo (`lib/acceso-pagado.ts`).
+// Este guardia sigue siendo útil —evita escribir un 'past_due' que Stripe
+// desmiente—, pero ya no es lo único que separa a una miembro de la puerta.
+//
 // ── Y LO QUE ESTO NO HACE ─────────────────────────────────────────────────
 // No le abre la puerta a nadie que deba dinero. El mismo día había otras
 // siete filas en 'past_due' y en todas Stripe decía 'past_due' también:

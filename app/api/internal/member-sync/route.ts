@@ -265,7 +265,17 @@ async function applyMembership(
       status: desiredStatus,
       updated_at: new Date().toISOString(),
     }
-    if (p.subscriptionStatus != null) u.subscription_status = p.subscriptionStatus
+    // SIEMPRE, también cuando el aviso llega sin ello. Antes se escribía solo
+    // si venía (`if (p.subscriptionStatus != null)`) y eso dejaba el valor de un
+    // aviso ANTERIOR pegado a la fila. El 17-12-2026 una fila acabó diciendo
+    // `status: past_due` junto a `subscription_status: active` sin que los dos
+    // hubieran viajado nunca en el mismo sobre: el 'active' era un fósil de
+    // días atrás. Parecía el caso contradictorio que `estado.ts` sabe resolver
+    // y no lo era, así que no había forma de diagnosticarlo mirando la fila.
+    //
+    // Un null aquí significa «el último aviso no lo dijo», que es la verdad.
+    // Un valor rancio significa algo que nadie ha afirmado nunca.
+    u.subscription_status = p.subscriptionStatus
     if (p.eventCreatedAt != null) u.last_status_event_created_at = p.eventCreatedAt
     if (p.action === "activate" || p.action === "renew") {
       if (p.currentPeriodEnd != null) u.current_period_end = p.currentPeriodEnd
