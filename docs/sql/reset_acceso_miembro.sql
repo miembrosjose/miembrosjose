@@ -25,13 +25,18 @@
 -- La puerta (`requireMiembrosAuth`) deja entrar de tres maneras:
 --   · es admin (`profiles.is_admin`), o
 --   · tiene acceso manual (`profiles.manual_access` o `access_role`), o
---   · su suscripción está en 'active' — o en 'canceled' con el periodo vivo.
+--   · su suscripción está en 'active' — o en 'canceled' o 'past_due' con el
+--     periodo pagado todavía vivo.
 --
--- Fíjate en lo último, porque es el meollo: una suscripción CANCELADA conserva
--- el acceso hasta que se acabe lo pagado, y una ATRASADA lo pierde en el acto
--- aunque el periodo pagado siga vivo. Quien se da de baja se queda dentro
--- hasta el final; a quien le falla el siguiente cobro se le cierra la puerta
--- de un mes que ya está pagado.
+-- Lo último cambió el 23-12-2026. Hasta entonces una suscripción CANCELADA
+-- conservaba el acceso hasta que se acabase lo pagado, pero una ATRASADA lo
+-- perdía en el acto aunque el periodo pagado siguiese vivo: a quien le fallaba
+-- el siguiente cobro se le cerraba la puerta de un mes que ya estaba pagado.
+-- Ahora las dos se tratan igual, y la regla vive en un solo sitio,
+-- `lib/acceso-pagado.ts`, que es de donde la leen la puerta de /miembros, los
+-- audios privados y los listados de la Red.
+--
+-- Por eso el paso 2 casi nunca hará falta ya: prueba primero si entra.
 --
 -- ── QUIÉN ESCRIBE ESA FILA ────────────────────────────────────────────────
 -- Nadie de esta plataforma. El estado entra por `/api/internal/member-sync`,
@@ -72,7 +77,7 @@ select
 
   -- ── El veredicto, con la misma regla que la puerta ────────────────────
   (m.status = 'active'
-   or (m.status = 'canceled' and m.current_period_end > now()))
+   or (m.status in ('canceled', 'past_due') and m.current_period_end > now()))
                                                       as la_puerta_la_deja_pasar
 
 from public.member_subscriptions m
