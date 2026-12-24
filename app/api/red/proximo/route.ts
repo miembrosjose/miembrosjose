@@ -16,6 +16,7 @@
 
 import { NextResponse } from "next/server"
 import { getSupabaseServer } from "@/lib/supabase/server"
+import { nombresDeRespaldo } from "@/lib/red/nombre-de-respaldo"
 
 export const dynamic = "force-dynamic"
 
@@ -127,7 +128,17 @@ export async function GET() {
     for (const d of (dir ?? []) as Array<{
       user_id: string; display_name: string | null; avatar_url: string | null
     }>) {
-      caras.set(d.user_id, { nombre: d.display_name || "Miembro", avatar: d.avatar_url || null })
+      if (!d.display_name) continue
+      caras.set(d.user_id, { nombre: d.display_name, avatar: d.avatar_url || null })
+    }
+
+    // Quien no eligió ubicación no tiene ficha de directorio y salía como
+    // «Miembro» sin cara. Su nombre está en su cuenta: se pide solo para los
+    // que falten. Las caras van topadas a cinco por encuentro, así que esto
+    // no crece con el tamaño de la lista.
+    const respaldo = await nombresDeRespaldo(aBuscar.filter((id) => !caras.has(id)))
+    for (const [id, r] of respaldo) {
+      caras.set(id, { nombre: r.nombre, avatar: r.avatar })
     }
   }
 

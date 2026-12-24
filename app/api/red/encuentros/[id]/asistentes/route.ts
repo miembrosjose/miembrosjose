@@ -10,6 +10,7 @@
 
 import { NextRequest, NextResponse } from "next/server"
 import { getSupabaseServer } from "@/lib/supabase/server"
+import { nombresDeRespaldo } from "@/lib/red/nombre-de-respaldo"
 
 export const dynamic = "force-dynamic"
 
@@ -50,15 +51,24 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
     }>).map((d) => [d.user_id, d]),
   )
 
+  // Quien no eligió ubicación no tiene ficha de directorio, y salía aquí
+  // como «Miembro» a secas. Su nombre está en su cuenta: se pide solo para
+  // los que falten, que casi siempre son cero o uno.
+  const sinFicha = filas
+    .map((f) => f.user_id)
+    .filter((id) => !porUsuario.get(id)?.display_name)
+  const respaldo = await nombresDeRespaldo(sinFicha)
+
   return NextResponse.json({
     asistentes: filas.map((f) => {
       const d = porUsuario.get(f.user_id)
+      const r = respaldo.get(f.user_id)
       return {
         id: f.user_id,
         estado: f.estado,
-        full_name: d?.display_name || "Miembro",
-        username: d?.username || null,
-        avatar_url: d?.avatar_url || null,
+        full_name: d?.display_name || r?.nombre || "Miembro",
+        username: d?.username || r?.username || null,
+        avatar_url: d?.avatar_url || r?.avatar || null,
         badge_id: d?.featured_badge_id || null,
         is_self: f.user_id === user.id,
       }
