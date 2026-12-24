@@ -2,6 +2,10 @@
 --   una dirección de alguien es suya, no nuestra. Pon la que toque en
 --   TU_CORREO@EJEMPLO.COM antes de correrlo.
 --
+-- ⚠ El enlace de Zoom también se quitó. Una sala sigue abierta mucho después
+--   de la reunión, así que dejarlo escrito aquí es dejar la puerta puesta.
+--   Pégalo en PEGA_AQUI_EL_ENLACE_DE_ZOOM antes de correrlo.
+--
 -- ════════════════════════════════════════════════════════════════════════════
 --  NOVEDADES · el tablón de José, con comentarios
 -- ════════════════════════════════════════════════════════════════════════════
@@ -135,7 +139,7 @@ select
   timestamptz '2026-11-15 11:00:00 America/Mexico_City',
   'America/Mexico_City',
   'Unirme a la reunión',
-  'https://us02web.zoom.us/j/82919755425'
+  'PEGA_AQUI_EL_ENLACE_DE_ZOOM'
 from auth.users u
 cross join public.community_spaces s
 where lower(u.email) = lower('TU_CORREO@EJEMPLO.COM')   -- ← la cuenta de José
