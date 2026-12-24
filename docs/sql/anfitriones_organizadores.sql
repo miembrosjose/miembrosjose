@@ -64,23 +64,37 @@ declare
   n            int;
 begin
   -- ── 0. ¿Existen las cuentas? ──────────────────────────────────────────────
-  if correo_ella like '%EJEMPLO.COM' or correo_el like '%EJEMPLO.COM' then
+  -- Dejar un hueco sin rellenar vale: se hace lo del otro. Lo que no vale es
+  -- dejar los dos.
+  if correo_ella like '%EJEMPLO.COM' and correo_el like '%EJEMPLO.COM' then
     raise exception
-      'Faltan los correos. Ponlos arriba, en correo_ella y correo_el. No se tocó nada.';
+      'Faltan los dos correos. Ponlos arriba, en correo_ella y correo_el. No se tocó nada.';
   end if;
 
-  select id into ella from auth.users where lower(email) = lower(btrim(correo_ella));
-  select id into el   from auth.users where lower(email) = lower(btrim(correo_el));
-
-  if ella is null then
-    raise exception
-      'No existe ninguna cuenta con el correo %. Invítala en Authentication → Users → Invite user y vuelve. No se tocó nada.',
-      correo_ella;
+  if correo_ella not like '%EJEMPLO.COM' then
+    select id into ella from auth.users where lower(email) = lower(btrim(correo_ella));
+    if ella is null then
+      raise notice 'AVISO: no existe ninguna cuenta con el correo %. Se salta todo lo suyo. Invítala en Authentication → Users → Invite user y vuelve a correr esto.', correo_ella;
+    end if;
+  else
+    raise notice 'El hueco de Adriana está sin rellenar: se salta todo lo suyo.';
   end if;
-  if el is null then
+
+  if correo_el not like '%EJEMPLO.COM' then
+    select id into el from auth.users where lower(email) = lower(btrim(correo_el));
+    if el is null then
+      raise notice 'AVISO: no existe ninguna cuenta con el correo %. Se salta todo lo suyo. Invítalo en Authentication → Users → Invite user y vuelve a correr esto.', correo_el;
+    end if;
+  else
+    raise notice 'El hueco de Víctor está sin rellenar: se salta todo lo suyo.';
+  end if;
+
+  -- Que falte uno no es un error: se hace lo de quien sí esté. Así se pueden
+  -- dar de alta de uno en uno, sin esperar a tener las dos invitaciones. Volver
+  -- a correr esto después, con los dos puestos, no duplica nada.
+  if ella is null and el is null then
     raise exception
-      'No existe ninguna cuenta con el correo %. Invítalo en Authentication → Users → Invite user y vuelve. No se tocó nada.',
-      correo_el;
+      'Ninguno de los dos correos tiene cuenta. Invítalos primero. No se tocó nada.';
   end if;
 
   -- Quién consta como que les dio el rol. La cuenta de administración más
@@ -117,7 +131,8 @@ begin
   -- Los cast son necesarios: sin ellos Postgres no sabe de qué tipo es una
   -- lista de VALUES hecha de variables y se queja.
   from (values (ella::uuid), (el::uuid)) as v(uid)
-  where not exists (
+  where v.uid is not null
+    and not exists (
     select 1 from public.network_role_assignments a
     where a.user_id = v.uid and a.role_code = 'organizador' and a.revoked_at is null
   );
@@ -125,19 +140,26 @@ begin
   raise notice 'Rol de Organizador concedido a % cuenta(s) (las que ya lo tenían no se tocan).', n;
 
   -- ── 4. La autoría de sus círculos ─────────────────────────────────────────
-  update public.network_meetings
-  set created_by = ella
-  where titulo = titulo_ellas
-    and starts_at >= '2027-01-01' and starts_at < '2028-01-01';
-  get diagnostics n = row_count;
-  raise notice 'Círculo de Mujeres: % encuentros pasan a ser suyos.', n;
+  -- El `if` no es decorativo: sin él, una cuenta que no existe metería un
+  -- uuid nulo en `created_by` y los doce encuentros se quedarían sin autor,
+  -- fuera del alcance de todo el mundo menos de la administración.
+  if ella is not null then
+    update public.network_meetings
+    set created_by = ella
+    where titulo = titulo_ellas
+      and starts_at >= '2027-01-01' and starts_at < '2028-01-01';
+    get diagnostics n = row_count;
+    raise notice 'Círculo de Mujeres: % encuentros pasan a ser suyos.', n;
+  end if;
 
-  update public.network_meetings
-  set created_by = el
-  where titulo = titulo_ellos
-    and starts_at >= '2027-01-01' and starts_at < '2028-01-01';
-  get diagnostics n = row_count;
-  raise notice 'Círculo de Hombres: % encuentros pasan a ser suyos.', n;
+  if el is not null then
+    update public.network_meetings
+    set created_by = el
+    where titulo = titulo_ellos
+      and starts_at >= '2027-01-01' and starts_at < '2028-01-01';
+    get diagnostics n = row_count;
+    raise notice 'Círculo de Hombres: % encuentros pasan a ser suyos.', n;
+  end if;
 end $$;
 
 
