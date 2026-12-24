@@ -1,14 +1,23 @@
 /* El detalle de un encuentro, dentro del Modal de siempre.
    El título y la X los pone el Modal; aquí empieza por el banner. */
 
-/* El banner sale del relleno del cuerpo para pegarse a los bordes. Los
-   números salen de las variables que define el modal, así que siguen solos
-   cuando el relleno cambia en móvil. Copiados a mano, el banner se salía
-   0.35rem por lado en pantalla pequeña y sacaba una barra horizontal. */
-.banner {
-  display: block;
+/* El banner sale del relleno del cuerpo para pegarse a los bordes. Quien se
+   sale es la CAJA, no la imagen: hay una regla global —`.miembros-shell img
+   { max-width: 100% }` en _styles/tokens.css— que recorta cualquier imagen a
+   la anchura de su contenedor, así que pedirle a un <img> que sea más ancho
+   que su sitio no servía de nada. Dentro de la caja, su 100% ya es el bueno.
+
+   Los números salen de las variables que define el modal, así que siguen solos
+   cuando el relleno baja en móvil. */
+.bannerCaja {
   width: calc(100% + var(--modal-pad-x, 1.5rem) * 2);
   margin: calc(var(--modal-pad-y, 1.25rem) * -1) calc(var(--modal-pad-x, 1.5rem) * -1) 1.1rem;
+  overflow: hidden;
+}
+
+.banner {
+  display: block;
+  width: 100%;
   aspect-ratio: 16 / 7;
   object-fit: cover;
   background: #0b0713;

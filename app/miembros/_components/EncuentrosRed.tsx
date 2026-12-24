@@ -469,8 +469,10 @@ export function EncuentrosRed() {
                   alrededor parece pegada encima de la tarjeta en vez de ser
                   parte de ella. */}
               {e.portada && (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img src={e.portada} alt="" className={styles.banner} />
+                <div className={styles.bannerCaja}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={e.portada} alt="" className={styles.banner} />
+                </div>
               )}
 
               <div className={styles.modalidad}>

@@ -107,8 +107,10 @@ export function DetalleEncuentro({
   return (
     <Modal open onClose={onClose} title={e.titulo} maxWidth={620}>
       {e.portada && (
-        /* eslint-disable-next-line @next/next/no-img-element */
-        <img src={e.portada} alt="" className={s.banner} />
+        <div className={s.bannerCaja}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={e.portada} alt="" className={s.banner} />
+        </div>
       )}
 
       <div className={s.datos}>

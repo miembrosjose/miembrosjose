@@ -659,18 +659,29 @@
 }
 
 /* ── El banner del encuentro ───────────────────────────────────────────── */
-/* Los márgenes negativos cancelan el relleno de .card para que la imagen
-   llegue hasta el borde. Los números salen de las variables que define
-   .card, así que siguen a su relleno sin que haya que acordarse. */
-.banner {
-  display: block;
+/* El banner se sale del relleno de .card para llegar al borde. Quien se sale
+   es la CAJA, no la imagen, y es importante que sea así: hay una regla global
+   —`.miembros-shell img { max-width: 100% }` en _styles/tokens.css— que recorta
+   cualquier imagen a la anchura de su contenedor. Pedirle a un <img> que sea
+   más ancho que su sitio no funcionaba: quedaba pegado a la izquierda y corto
+   por la derecha. Dentro de la caja, el 100% de la imagen ya es el ancho bueno.
+
+   Los números salen de las variables que define .card, así que siguen a su
+   relleno sin que haya que acordarse. */
+.bannerCaja {
   width: calc(100% + var(--card-pad-x) * 2);
   margin: calc(var(--card-pad-top) * -1) calc(var(--card-pad-x) * -1) 1rem;
+  /* .card recorta con overflow:hidden, pero Safari no siempre respeta el
+     recorte de un nieto sobre el radio del padre: se le da el suyo arriba. */
+  overflow: hidden;
+  border-radius: 15px 15px 0 0;
+}
+
+.banner {
+  display: block;
+  width: 100%;
   aspect-ratio: 16 / 7;
   object-fit: cover;
-  /* .card recorta con overflow:hidden, pero Safari no siempre respeta el
-     recorte de un hijo sobre el radio del padre: se le da el suyo arriba. */
-  border-radius: 15px 15px 0 0;
 }
 
 /* Un encuentro cancelado ya se apaga entero desde .cancelado; a la imagen hay
