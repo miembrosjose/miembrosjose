@@ -26,6 +26,12 @@
 }
 
 .container {
+  /* Quien se salga del relleno del cuerpo —el banner del detalle de un
+     encuentro, por ejemplo— lee estas dos. Antes copiaba los números a mano
+     y en móvil, donde el relleno baja, se salía de más y aparecía una barra
+     horizontal. */
+  --modal-pad-x: 1.5rem;
+  --modal-pad-y: 1.25rem;
   position: relative;
   background: var(--bg-surface);
   border: 1px solid var(--border-medium);
@@ -81,7 +87,24 @@
 .body {
   flex: 1;
   overflow-y: auto;
-  padding: 1.25rem 1.5rem;
+  /* El vertical es el único que debe existir. Si se deja en auto, cualquier
+     hijo que se pase un milímetro saca una barra horizontal. */
+  overflow-x: hidden;
+  padding: var(--modal-pad-y) var(--modal-pad-x);
+  /* Fina y del color del tema. La del sistema, en Windows, es ancha, clara y
+     con flechas: parecía un marco pegado al borde derecho. */
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+}
+
+.body::-webkit-scrollbar { width: 6px; }
+.body::-webkit-scrollbar-track { background: transparent; }
+.body::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 3px;
+}
+.body::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.2);
 }
 
 .footer {
@@ -98,6 +121,8 @@
     padding: 0.5rem;
   }
   .container {
+    --modal-pad-x: 1.15rem;
+    --modal-pad-y: 1rem;
     max-height: 95dvh;
     max-width: 100%;
   }
@@ -105,7 +130,7 @@
     padding: 1rem 1.15rem;
   }
   .body {
-    padding: 1rem 1.15rem;
+    padding: var(--modal-pad-y) var(--modal-pad-x);
   }
   .footer {
     padding: 0.85rem 1.15rem;

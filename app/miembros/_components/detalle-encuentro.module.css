@@ -1,13 +1,14 @@
 /* El detalle de un encuentro, dentro del Modal de siempre.
    El título y la X los pone el Modal; aquí empieza por el banner. */
 
-/* El banner sale del relleno del cuerpo (1.25rem 1.5rem) para pegarse a los
-   bordes. Los números están atados a mano a los del modal: si allí cambia el
-   relleno, aquí hay que seguirlo. */
+/* El banner sale del relleno del cuerpo para pegarse a los bordes. Los
+   números salen de las variables que define el modal, así que siguen solos
+   cuando el relleno cambia en móvil. Copiados a mano, el banner se salía
+   0.35rem por lado en pantalla pequeña y sacaba una barra horizontal. */
 .banner {
   display: block;
-  width: calc(100% + 3rem);
-  margin: -1.25rem -1.5rem 1.1rem;
+  width: calc(100% + var(--modal-pad-x, 1.5rem) * 2);
+  margin: calc(var(--modal-pad-y, 1.25rem) * -1) calc(var(--modal-pad-x, 1.5rem) * -1) 1.1rem;
   aspect-ratio: 16 / 7;
   object-fit: cover;
   background: #0b0713;
