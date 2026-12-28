@@ -165,6 +165,58 @@ const PASOS_ENCUENTRO = [
   { n: "3", titulo: "Vive y comparte", texto: "Después del encuentro, cuenta qué te llevaste." },
 ]
 
+/** La descripción de una tarjeta, con «Leer más» si no cabe entera.
+ *
+ * El recorte solo se anuncia cuando de verdad sobra texto, y eso no se puede
+ * saber contando letras: depende del ancho de la tarjeta, del tamaño de la
+ * fuente y de los saltos de línea que haya escrito quien convoca. Así que se
+ * mide el párrafo ya dibujado y se compara su alto real con el visible.
+ *
+ * La destacada no se recorta: su trabajo es contarlo entero.
+ */
+function Descripcion({ texto, recortable }: { texto: string; recortable: boolean }) {
+  const ref = useRef<HTMLParagraphElement>(null)
+  const [abierta, setAbierta] = useState(false)
+  const [sobra, setSobra] = useState(false)
+
+  useEffect(() => {
+    // Abierta no se mide: sin recorte el alto real y el visible coinciden, y
+    // volver a medir apagaría el botón de «Leer menos» justo al pulsarlo.
+    if (!recortable || abierta) return
+    const el = ref.current
+    if (!el) return
+    const medir = () => setSobra(el.scrollHeight > el.clientHeight + 1)
+    medir()
+    window.addEventListener("resize", medir)
+    return () => window.removeEventListener("resize", medir)
+  }, [texto, recortable, abierta])
+
+  const recortada = recortable && !abierta
+
+  return (
+    <>
+      <p
+        ref={ref}
+        className={[styles.desc, recortada ? styles.descRecortada : ""]
+          .filter(Boolean)
+          .join(" ")}
+      >
+        {texto}
+      </p>
+      {recortable && sobra && (
+        <button
+          type="button"
+          onClick={() => setAbierta((v) => !v)}
+          className={styles.leerMas}
+          aria-expanded={abierta}
+        >
+          {abierta ? "Leer menos" : "Leer más"}
+        </button>
+      )}
+    </>
+  )
+}
+
 export function EncuentrosRed() {
   const [encuentros, setEncuentros] = useState<Encuentro[]>([])
   const [grabaciones, setGrabaciones] = useState<Grabacion[]>([])
@@ -583,7 +635,12 @@ export function EncuentrosRed() {
                 </a>
               )}
 
-              {e.descripcion && <p className={styles.desc}>{e.descripcion}</p>}
+              {e.descripcion && (
+                <Descripcion
+                  texto={e.descripcion}
+                  recortable={e.id !== destacado?.id}
+                />
+              )}
 
               {/* Si ese día se grabó algo, desde aquí se llega al vídeo. Es el
                   enlace entre el calendario y el archivo, y va dentro de la
@@ -828,6 +885,11 @@ function Formulario({
   const finAntes = fin !== "" && inicio !== "" && new Date(fin) < new Date(inicio)
   // Un presencial necesita ciudad; un online, enlace. Antes se pedía ciudad
   // siempre, y por eso no había forma de convocar una transmisión.
+  //
+  // El enlace NO es opcional, y no es cosa de esta pantalla: la base tiene un
+  // check (network_meetings_modalidad_coherente, en encuentros_online.sql) que
+  // rechaza un online sin enlace. Si aquí se dejara pasar, el aviso llegaría
+  // después y en bruto, con el mensaje de PostgreSQL.
   const listo = Boolean(titulo.trim()) && Boolean(inicio) &&
     (esOnline ? /^https?:\/\//i.test(enlaceNormalizado) : cityId !== "")
   const yaPublicado = encuentro?.estado === "publicado"

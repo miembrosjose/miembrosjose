@@ -193,11 +193,45 @@
 
 .asistentes { color: #e6cf95; margin-top: 0.35rem; }
 
+/* `pre-line` respeta los saltos de línea que escribió quien convoca. Sin eso,
+   una descripción de seis párrafos se dibujaba como un único bloque corrido:
+   el texto estaba entero, pero no había dónde descansar la vista. */
 .desc {
   margin: 0.4rem 0 0;
   font-size: 0.85rem;
   line-height: 1.6;
   color: #c6cbe6;
+  white-space: pre-line;
+}
+
+/* Recortada a dos líneas mientras no se pulse «Leer más». */
+.descRecortada {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Solo aparece cuando el texto NO cabe: se mide el párrafo de verdad en vez
+   de adivinarlo por el número de letras. Antes no existía, y la única forma
+   de leer una descripción recortada era abrir el formulario de edición. */
+.leerMas {
+  align-self: flex-start;
+  margin-top: 0.3rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  font-size: 0.78rem;
+  color: #e6cf95;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.leerMas:hover {
+  color: #f3e2b8;
 }
 
 /* ── Acciones ───────────────────────────────────────────────────────────── */
@@ -864,15 +898,10 @@
 
 /* La descripción se recorta, no se esconde. Esconderla del todo dejaba las
    tarjetas de abajo sin decir de qué iban: con doce círculos seguidos, el
-   título y la fecha no bastan para distinguirlos. Dos líneas sitúan cada uno
-   y la destacada sigue siendo la única que lo cuenta entero. */
-.compacta .desc {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
+   título y la fecha no bastan para distinguirlos. Dos líneas sitúan cada uno,
+   la destacada lo cuenta entero, y «Leer más» abre cualquiera de las otras
+   sin salir del calendario. El recorte lo pone ahora .descRecortada, que el
+   componente quita al desplegar. */
 
 /* El destacado respira más que el resto. */
 .destacada .titulo {
