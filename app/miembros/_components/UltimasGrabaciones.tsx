@@ -26,9 +26,23 @@ import s from "./ultimas-grabaciones.module.css"
 /** Cuántas caben en una fila sin que la portada se convierta en el archivo. */
 const CUANTAS = 3
 
+/**
+ * La fecha de una grabación es un día del calendario, no un instante: en la
+ * base viene como `2026-12-27`, sin hora.
+ *
+ * `new Date("2026-12-27")` NO es el 27 a secas: es la medianoche en UTC. En
+ * México, seis horas por detrás, esa medianoche cae a las seis de la tarde
+ * del 26, y la tarjeta anunciaba el día anterior al que ocurrió el encuentro.
+ * Pasaba en todas, no solo en la última.
+ *
+ * Anclarla al mediodía la deja en el día correcto en cualquier huso del
+ * mundo, que es lo mismo que ya hacía la lista de La Red.
+ */
 function fechaCorta(iso: string): string {
   try {
-    return new Date(iso).toLocaleDateString("es-419", { day: "numeric", month: "short" })
+    const d = new Date(`${iso}T12:00:00`)
+    if (Number.isNaN(d.getTime())) return ""
+    return d.toLocaleDateString("es-419", { day: "numeric", month: "short" })
   } catch { return "" }
 }
 

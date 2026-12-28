@@ -217,8 +217,12 @@
    de adivinarlo por el número de letras. Antes no existía, y la única forma
    de leer una descripción recortada era abrir el formulario de edición. */
 .leerMas {
-  align-self: flex-start;
-  margin-top: 0.3rem;
+  /* En su propio renglón. Siendo inline caía en la misma línea que la
+     píldora de la grabación, y las dos se leían como un único botón
+     partido por la mitad. */
+  display: block;
+  width: fit-content;
+  margin-top: 0.35rem;
   padding: 0;
   border: 0;
   background: none;
@@ -852,28 +856,44 @@
    Antes era un botoncito de 0.76rem pegado al texto y, con «Leer más» justo
    encima, los dos se leían como una sola línea rota. */
 .verGrabacion {
-  display: inline-flex;
+  /* `flex` y no `inline-flex`: ocupa su propio renglón. Pegada a «Leer más»
+     parecía la segunda mitad del mismo botón. */
+  display: flex;
+  width: fit-content;
   align-items: center;
-  gap: 0.4rem;
-  align-self: flex-start;
-  /* Lo que lo separa de «Leer más». Son dos cosas distintas: una abre texto,
-     la otra se lleva a otra pantalla. */
-  margin-top: 0.9rem;
-  padding: 0.55rem 0.95rem;
-  border: 1px solid rgba(230, 207, 149, 0.45);
+  gap: 0.45rem;
+  margin-top: 1.1rem;
+  padding: 0.62rem 1.2rem;
+  /* Rellena, no de contorno. En un encuentro que ya pasó esta es la única
+     acción viva de la tarjeta: ver lo que se dijo. Un botón fantasma al lado
+     de un enlace subrayado no se distinguía de él. */
+  border: 0;
   border-radius: 999px;
-  background: rgba(230, 207, 149, 0.1);
-  color: #e6cf95;
+  background: #e8d3a2;
+  color: #17102c;
   font-family: var(--font-body);
   font-size: 0.82rem;
+  font-weight: 600;
   text-decoration: none;
-  transition: border-color 0.2s ease, background 0.2s ease;
+  /* 40px: el pulgar acierta sin ampliar la pantalla. */
+  min-height: 40px;
+  box-shadow: 0 6px 18px rgba(232, 211, 162, 0.16);
+  transition: background 200ms ease, box-shadow 200ms ease;
 }
 
 .verGrabacion:hover,
 .verGrabacion:focus-visible {
-  border-color: #e6cf95;
-  background: rgba(230, 207, 149, 0.18);
+  background: #f3e3bf;
+  box-shadow: 0 8px 24px rgba(232, 211, 162, 0.28);
+}
+
+/* En un móvil la tarjeta es tan ancha como la pantalla: la píldora se estira
+   de lado a lado y deja de ser un detalle en una esquina. */
+@media (max-width: 560px) {
+  .verGrabacion {
+    width: 100%;
+    justify-content: center;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
