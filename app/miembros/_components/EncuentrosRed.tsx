@@ -623,8 +623,15 @@ export function EncuentrosRed() {
               )}
 
               {/* El enlace solo llega desde el servidor a quien organiza,
-                  modera o ya confirmó. Aquí basta con pintarlo si vino. */}
-              {e.modalidad === "online" && e.enlace && e.estado !== "cancelado" && (
+                  modera o ya confirmó. Aquí basta con pintarlo si vino.
+
+                  Se esconde en cuanto ese día TIENE GRABACIÓN. No se usa que
+                  la hora ya pasó: un encuentro empezado hace diez minutos
+                  sigue en marcha y quien llega tarde necesita el enlace. Pero
+                  si hay grabación, la sesión terminó y ese botón solo lleva a
+                  una sala vacía, justo al lado del vídeo que sí existe. */}
+              {e.modalidad === "online" && e.enlace && e.estado !== "cancelado" &&
+                !grabacionDelDia(e.starts_at) && (
                 <a
                   href={e.enlace}
                   target="_blank"

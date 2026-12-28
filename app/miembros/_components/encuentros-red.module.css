@@ -846,26 +846,34 @@
 }
 
 /* ── El enlace al vídeo desde la tarjeta de un encuentro ───────────────── */
+/* La grabación es una ACCIÓN, no una nota al pie. En un encuentro que ya
+   pasó ocupa exactamente el lugar que «Entrar a la transmisión» ocupa en uno
+   que está por venir, así que pesa lo mismo: misma píldora, mismo tamaño.
+   Antes era un botoncito de 0.76rem pegado al texto y, con «Leer más» justo
+   encima, los dos se leían como una sola línea rota. */
 .verGrabacion {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.4rem;
   align-self: flex-start;
-  margin-top: 0.3rem;
-  padding: 0.35rem 0.6rem;
-  border: 1px solid rgba(217, 184, 102, 0.35);
-  border-radius: var(--radius-md);
-  color: var(--gold-soft, #e6cf95);
+  /* Lo que lo separa de «Leer más». Son dos cosas distintas: una abre texto,
+     la otra se lleva a otra pantalla. */
+  margin-top: 0.9rem;
+  padding: 0.55rem 0.95rem;
+  border: 1px solid rgba(230, 207, 149, 0.45);
+  border-radius: 999px;
+  background: rgba(230, 207, 149, 0.1);
+  color: #e6cf95;
   font-family: var(--font-body);
-  font-size: 0.76rem;
+  font-size: 0.82rem;
   text-decoration: none;
   transition: border-color 0.2s ease, background 0.2s ease;
 }
 
 .verGrabacion:hover,
 .verGrabacion:focus-visible {
-  border-color: var(--gold, #d9b866);
-  background: rgba(217, 184, 102, 0.12);
+  border-color: #e6cf95;
+  background: rgba(230, 207, 149, 0.18);
 }
 
 @media (prefers-reduced-motion: reduce) {
